@@ -167,6 +167,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private History mHistory;
     private com.fongmi.android.tv.danmaku.DanmakuView mDanmakuView;
     private long mDanmakuPlaybackId = -1;
+    /** 2.1.6：本次播放结果里资源自带的弹幕（Result.danmaku），自动采集打开时优先加载。 */
+    private volatile java.util.List<com.fongmi.android.tv.bean.Danmaku> mSourceDanmaku;
     private boolean fullscreen;
     private boolean webFullscreen;
     private boolean externalPlaybackCompleted;
@@ -683,6 +685,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata) {
+        // 2.1.6：记下资源自带弹幕（spider 返回的 danmaku 字段）；有的话清掉去重 id，READY 时按「源优先」重新加载
+        try {
+            java.util.List<com.fongmi.android.tv.bean.Danmaku> source = result.getDanmaku();
+            mSourceDanmaku = source;
+            if (source != null && !source.isEmpty()) mDanmakuPlaybackId = -1;
+        } catch (Exception ignored) {
+        }
         mInput.cancelSeek();
         ExternalPlayback.apply(result, getIntent());
         startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);
@@ -1816,8 +1825,16 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         Notify.show(R.string.danmaku_loading);
         new Thread(() -> {
             try {
-                java.util.List<com.fongmi.android.tv.bean.Danmaku> list = com.fongmi.android.tv.danmaku.DanmakuApi.search(keyword, ep);
-                java.util.List<com.fongmi.android.tv.danmaku.DanmakuItem> items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(list);
+                boolean auto = com.fongmi.android.tv.setting.DanmakuSetting.isAuto();
+                java.util.List<com.fongmi.android.tv.danmaku.DanmakuItem> items = new java.util.ArrayList<>();
+                // 2.1.6：自动采集打开 → 资源自带弹幕优先加载，拿不到再走接口/自动搜索；自动采集关闭 → 直接用接口
+                if (auto && mSourceDanmaku != null && !mSourceDanmaku.isEmpty()) {
+                    items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(mSourceDanmaku);
+                }
+                if (items.isEmpty()) {
+                    java.util.List<com.fongmi.android.tv.bean.Danmaku> list = com.fongmi.android.tv.danmaku.DanmakuApi.search(keyword, ep);
+                    items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(list);
+                }
                 if (items.isEmpty()) {
                     runOnUiThread(() -> {
                         if (isFinishing() || isDestroyed()) return;
@@ -1825,11 +1842,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                     });
                     return;
                 }
+                final java.util.List<com.fongmi.android.tv.danmaku.DanmakuItem> loaded = items;
                 runOnUiThread(() -> {
                     if (!canApplyDanmaku()) return;
-                    mDanmakuView.setItems(items);
+                    mDanmakuView.setItems(loaded);
                     mDanmakuView.seek(danmakuPosition());
-                    Notify.show(getString(R.string.danmaku_loaded, items.size()));
+                    Notify.show(getString(R.string.danmaku_loaded, loaded.size()));
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {

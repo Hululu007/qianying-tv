@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.1.5**（versionCode 2105）
+- 当前版本：**2.1.6**（versionCode 2106）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,21 +23,22 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.1.5/   2.1.5 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.1.6/   2.1.6 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.1.5 改了什么（当前版本）
+## 2.1.6 改了什么（当前版本）
 
-1. **同站线路全失败后不换站**：线路切换确认真的起播（`lineStarted`）；自动换源搜索改为「片名包含关键词」；跨站 vod id 撞号（`siteKey|id`）；残留 sources 卡住时也重新搜索。
-2. **每条线路最多 2 次尝试**（`refreshRetry` 占掉重试配额，不再 首次+REFRESH+retryPlayback 三次）、单次超时 `TIMEOUT_PLAY`/`TIMEOUT_PARSE_DEF`/`TIMEOUT_PARSE_WEB` 30s→20s。
-3. SDK 口径不变：compileSdk 37 / targetSdk 36 / buildTools 37.0.0。版本号 2.1.5（versionCode 2105）。
+1. **弹幕加载提速**：搜索请求（接口×片名变体×集数）并发发出先到先用；`pickAndLoad` 候选源并发下载；搜索超时 20s→8s、下载 20s→12s。
+2. **弹幕来源优先级**：自动采集开 → 资源自带弹幕（`Result.danmaku`）优先，其次接口/自动搜索；自动采集关 → 只用弹幕接口（不带弹弹Play 兜底）。
+3. SDK 口径不变：compileSdk 37 / targetSdk 36 / buildTools 37.0.0。版本号 2.1.6（versionCode 2106）。
 
-详细说明见 `releases/v2.1.5/README.md`。
+详细说明见 `releases/v2.1.6/README.md`。
 
 ## 之前的版本
 
+- **2.1.5** — 同站线路全失败后不换站修复、每线路最多 2 次尝试（20s 超时）
 - **2.1.4** — 启动/加载提速 5 处（jar 缓存、后台 refresh、配置 JSON 缓存、线程池、图标）
 - **2.1.3** — 猫源配置缓存优先 + 手动「更新配置」
 - **2.1.2** — TV 搜索卡顿（FragmentPagerAdapter）、二维码显示不全修复

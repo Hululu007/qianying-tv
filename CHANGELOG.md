@@ -1,5 +1,19 @@
 # 更新日志
 
+## 2.1.6（2026-12-26）
+
+**弹幕提速：搜索/下载并发化；弹幕来源优先级按「自动采集」开关区分**
+
+- **弹幕加载提速**（`DanmakuApi`）：
+  - 搜索并发：所有「接口 × 片名变体 × 带不带集数」的搜索请求一起发（`ExecutorCompletionService`，6 线程 daemon 池），谁先返回非空用谁；以前是串行 for 循环，一个接口慢/超时就把整条链拖到 6~20 秒。
+  - 候选源并发下载：`pickAndLoad` 把最多 10 条候选源同时 `load()`，谁先拿到非空弹幕用谁（以前逐条串行，前面几条死源/慢源拖很久）。
+  - 请求超时缩短：搜索接口 / 弹弹Play 搜索 20s → 8s，弹幕内容下载 20s → 12s。
+- **弹幕来源优先级**（两端 `VideoActivity`）：
+  - 新增字段 `mSourceDanmaku`，在 `startPlayback(Result)` 里记下本次播放结果里资源自带的弹幕（`Result.getDanmaku()`，spider 的 `danmaku` 字段）；有源弹幕时清掉去重 key（`mDanmakuKey` / `mDanmakuPlaybackId`），等 READY 时重新按优先级加载。
+  - **自动采集开**（`DanmakuSetting.isAuto()`）：先用 `DanmakuApi.pickAndLoad(mSourceDanmaku)` 加载资源自带弹幕；拿不到再走接口/自动搜索（`DanmakuApi.search`，含弹弹Play 兜底）。
+  - **自动采集关**：不再用资源自带弹幕，直接 `DanmakuApi.search`（只用弹幕接口列表，不带弹弹Play 兜底）→ 并发搜索/并发下载提速。
+- 版本号 2.1.6（versionCode 2106）；SDK 口径不变 compileSdk 37 / targetSdk 36 / buildTools 37.0.0。
+
 ## 2.1.5（2026-12-26）
 
 **修复：TVBox/猫源同站点线路全失败后不换其他站点；每条线路重试改成最多 2 次、单次超时缩短到 20s**

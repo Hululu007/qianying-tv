@@ -15,6 +15,12 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -31,6 +37,17 @@ public final class DanmakuApi {
 
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private static final MediaType FORM = MediaType.parse("application/x-www-form-urlencoded");
+
+    /** 2.1.6：弹幕搜索/下载并发池（全场共用，6 线程够；daemon 不拖住进程退出）。 */
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(6, r -> {
+        Thread thread = new Thread(r, "danmaku-net");
+        thread.setDaemon(true);
+        return thread;
+    });
+    /** 搜索接口单次请求超时（原来 20s，太久了）。 */
+    private static final long SEARCH_TIMEOUT_MS = 8000;
+    /** 下载弹幕内容单次请求超时。 */
+    private static final long LOAD_TIMEOUT_MS = 12000;
 
     private DanmakuApi() {
     }
@@ -58,13 +75,54 @@ public final class DanmakuApi {
             if (s != null) ep = s;
         } catch (Throwable ignored) {
         }
-        // 每次搜都汇总候选，最后统一去重：先只按片名（TV 首次 READY 时 episode 为空，实际就是这条），
-        // 再带集数；片名带「No.1 / 热播#1」这种榜单前缀时再拿去掉前缀的名字搜一遍。
-        List<Danmaku> items = new ArrayList<>();
-        for (String keyword : nameVariants(name)) {
-            addAll(items, searchOnce(keyword, ""));
-            if (!ep.isEmpty()) addAll(items, searchOnce(keyword, ep));
+        // 2.1.6：接口 × 片名变体 × 带不带集数 全部并发发出，谁先返回非空用谁（以前串行 for，慢接口会把整条链拖住）
+        List<String> keywords = nameVariants(name);
+        List<Danmaku> items = searchApisParallel(collectApis(), keywords, ep);
+        if (items.isEmpty() && DanmakuSetting.isAuto()) {
+            for (String keyword : keywords) {
+                try {
+                    addAll(items, searchDandan(keyword, ep));
+                } catch (Exception ignored) {
+                }
+                if (!items.isEmpty()) break;
+            }
         }
+        return items;
+    }
+
+    private static List<Danmaku> searchApisParallel(List<String> apis, List<String> keywords, String ep) {
+        List<Danmaku> items = new ArrayList<>();
+        if (apis.isEmpty() || keywords.isEmpty()) return items;
+        CompletionService<List<Danmaku>> completion = new ExecutorCompletionService<>(EXECUTOR);
+        List<Future<List<Danmaku>>> futures = new ArrayList<>();
+        for (String keyword : keywords) {
+            for (String api : apis) {
+                futures.add(completion.submit(() -> searchGeneric(api, keyword, "")));
+                if (!ep.isEmpty()) futures.add(completion.submit(() -> searchGeneric(api, keyword, ep)));
+            }
+        }
+        long deadline = System.currentTimeMillis() + SEARCH_TIMEOUT_MS;
+        try {
+            for (int i = 0; i < futures.size(); i++) {
+                long remain = deadline - System.currentTimeMillis();
+                if (remain <= 0) break;
+                Future<List<Danmaku>> done = completion.poll(remain, TimeUnit.MILLISECONDS);
+                if (done == null) break;
+                List<Danmaku> result;
+                try {
+                    result = done.get();
+                } catch (Exception e) {
+                    continue;
+                }
+                if (result != null && !result.isEmpty()) {
+                    addAll(items, result);
+                    break;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        for (Future<List<Danmaku>> future : futures) future.cancel(true);
         return items;
     }
 
@@ -90,25 +148,6 @@ public final class DanmakuApi {
         if (ep.isEmpty() || ep.length() > 6) return "";
         if (ep.matches(".*(更新|完结|共|全集|集数|正片|预告|花絮|HD|TC|TS|BD).*")) return "";
         return ep;
-    }
-
-    private static List<Danmaku> searchOnce(String name, String episode) {
-        List<Danmaku> items = new ArrayList<>();
-        List<String> apis = collectApis();
-        for (String api : apis) {
-            try {
-                items.addAll(searchGeneric(api, name, episode));
-            } catch (Exception ignored) {
-            }
-            if (!items.isEmpty()) break;
-        }
-        if (items.isEmpty() && DanmakuSetting.isAuto()) {
-            try {
-                items.addAll(searchDandan(name, episode));
-            } catch (Exception ignored) {
-            }
-        }
-        return items;
     }
 
     /**
@@ -144,7 +183,7 @@ public final class DanmakuApi {
     /** 通用搜索接口：网址带 {name}/{episode} 时用 GET，否则 POST 表单；返回 [{name,url}]。 */
     private static List<Danmaku> searchGeneric(String api, String name, String episode) throws IOException {
         List<Danmaku> items = new ArrayList<>();
-        OkHttpClient client = OkHttp.client(false, 20000);
+        OkHttpClient client = OkHttp.client(false, SEARCH_TIMEOUT_MS);
         Request request;
         String n = encode(name);
         String e = encode(episode == null ? "" : episode);
@@ -242,7 +281,7 @@ public final class DanmakuApi {
     /** 弹弹Play v2：/api/v2/search/episodes -> 取第一季第一集 -> /api/v2/comment/{episodeId}。 */
     private static List<Danmaku> searchDandan(String name, String episode) throws IOException {
         List<Danmaku> items = new ArrayList<>();
-        OkHttpClient client = OkHttp.client(false, 20000);
+        OkHttpClient client = OkHttp.client(false, SEARCH_TIMEOUT_MS);
         String id = DanmakuSetting.getDandanAppId();
         String secret = DanmakuSetting.getDandanSecret();
         Request request = new Request.Builder().url("https://api.dandanplay.net/api/v2/search/episodes?anime=" + encode(name))
@@ -280,18 +319,44 @@ public final class DanmakuApi {
      * 之前只看 list.get(0)，只要第一条源返回空（占位地址、失效站、空弹幕）就永远 0 条。
      */
     public static List<DanmakuItem> pickAndLoad(List<Danmaku> candidates) {
-        if (candidates == null) return new ArrayList<>();
-        int tried = 0;
+        List<DanmakuItem> items = new ArrayList<>();
+        if (candidates == null) return items;
+        List<Danmaku> list = new ArrayList<>();
         for (Danmaku item : candidates) {
             if (item == null || item.isEmpty()) continue;
-            if (tried++ >= 10) break;
-            try {
-                List<DanmakuItem> items = load(item.getUrl());
-                if (items != null && !items.isEmpty()) return items;
-            } catch (Exception ignored) {
-            }
+            list.add(item);
+            if (list.size() >= 10) break;
         }
-        return new ArrayList<>();
+        if (list.isEmpty()) return items;
+        // 2.1.6：候选源并行下载，谁先拿到非空弹幕用谁（以前逐条串行 load，前面几条死源/慢源会拖很久）
+        CompletionService<List<DanmakuItem>> completion = new ExecutorCompletionService<>(EXECUTOR);
+        List<Future<List<DanmakuItem>>> futures = new ArrayList<>();
+        for (Danmaku item : list) {
+            futures.add(completion.submit(() -> load(item.getUrl())));
+        }
+        long deadline = System.currentTimeMillis() + LOAD_TIMEOUT_MS;
+        try {
+            for (int i = 0; i < futures.size(); i++) {
+                long remain = deadline - System.currentTimeMillis();
+                if (remain <= 0) break;
+                Future<List<DanmakuItem>> done = completion.poll(remain, TimeUnit.MILLISECONDS);
+                if (done == null) break;
+                List<DanmakuItem> result;
+                try {
+                    result = done.get();
+                } catch (Exception e) {
+                    continue;
+                }
+                if (result != null && !result.isEmpty()) {
+                    items = result;
+                    break;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        for (Future<List<DanmakuItem>> future : futures) future.cancel(true);
+        return items;
     }
 
     /** 下载并解析弹幕内容（支持 dandanplay://episodeId 与 http；文本 XML/JSON/TXT 与二进制 seg 都吃）。 */
@@ -304,7 +369,7 @@ public final class DanmakuApi {
     /** 取弹幕原始字节（可能是 XML/JSON 文本，也可能是 B 站 seg.so 的 protobuf 二进制）。 */
     private static byte[] fetchBytes(String url) throws IOException {
         if (!url.startsWith("http")) throw new IOException("Unsupported danmaku url: " + url);
-        OkHttpClient client = OkHttp.client(false, 20000);
+        OkHttpClient client = OkHttp.client(false, LOAD_TIMEOUT_MS);
         Request request = new Request.Builder().url(url).header("User-Agent", "Mozilla/5.0")
                 .header("Referer", "https://www.bilibili.com/").get().build();
         try (Response response = client.newCall(request).execute()) {
@@ -314,7 +379,7 @@ public final class DanmakuApi {
     }
 
     private static List<DanmakuItem> loadDandan(String episodeId) throws IOException {
-        OkHttpClient client = OkHttp.client(false, 20000);
+        OkHttpClient client = OkHttp.client(false, LOAD_TIMEOUT_MS);
         String id = DanmakuSetting.getDandanAppId();
         String secret = DanmakuSetting.getDandanSecret();
         Request request = new Request.Builder().url("https://api.dandanplay.net/api/v2/comment/" + episodeId + "?withRelated=true")
