@@ -22,11 +22,15 @@ import com.github.catvod.bean.Doh;
 import com.github.catvod.bean.Header;
 import com.github.catvod.bean.Proxy;
 import com.github.catvod.runtime.NodeRuntimeApi;
+import com.github.catvod.utils.Crypto;
 import com.github.catvod.utils.Decoder;
 import com.github.catvod.utils.Json;
+import com.github.catvod.utils.Path;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -39,8 +43,11 @@ public class VodConfig extends BaseConfig {
 
     private static final String TAG = VodConfig.class.getSimpleName();
 
-    /** 2.1.3：本次 load 是否强制联网检查猫源更新（只由 updateNode() 置位，普通 load 走本地缓存）。 */
-    private volatile boolean forceNodeRefresh;
+    /** 2.1.3/2.1.4：本次 load 是否强制联网更新（只由 updateConfig() 置位；普通 load 走本地缓存）。 */
+    private volatile boolean forceRefresh;
+    /** 2.1.4：最近一次强制更新的结果（给「更新配置」提示用）：是否换上了新内容 / 失败原因。 */
+    private volatile boolean lastUpdated;
+    private volatile String lastUpdateError = "";
     private Site home;
     private String wall;
     private Parse parse;
@@ -79,11 +86,31 @@ public class VodConfig extends BaseConfig {
         get().clear().config(config).load(callback);
     }
 
-    /** 2.1.3：手动更新猫源（node 配置）——强制联网拉 md5 对比，有变化才下载替换；非 node 配置等同普通 load。 */
+    /** 2.1.3：手动更新猫源（node 配置）——强制联网拉 md5 对比，有变化才下载替换。 */
     public static void updateNode(Config config, Callback callback) {
+        updateConfig(config, callback);
+    }
+
+    /**
+     * 2.1.4：手动「更新配置」——强制联网更新（node 配置拉 md5、http 配置重新拉 JSON 并刷新本地缓存）；
+     * 失败时保留本地缓存继续用，lastUpdateError 给出原因。
+     */
+    public static void updateConfig(Config config, Callback callback) {
         VodConfig instance = get().clear().config(config);
-        instance.forceNodeRefresh = true;
+        instance.forceRefresh = true;
+        instance.lastUpdated = false;
+        instance.lastUpdateError = "";
         instance.load(callback);
+    }
+
+    /** 最近一次强制更新是否换上了新内容（node 换 bundle / http 配置 JSON 有变化）。 */
+    public boolean wasLastUpdateChanged() {
+        return lastUpdated;
+    }
+
+    /** 最近一次强制更新失败的原因（空串=没失败；失败时旧缓存仍在使用）。 */
+    public String getLastUpdateError() {
+        return lastUpdateError;
     }
 
     public VodConfig init() {
@@ -156,17 +183,92 @@ public class VodConfig extends BaseConfig {
         NodeRuntime runtime = NodeRuntime.get();
         if (!node) runtime.clear();
         NodeRuntimeApi.LoadedConfig loaded = null;
-        boolean force = forceNodeRefresh;
-        forceNodeRefresh = false;
+        boolean force = forceRefresh;
+        forceRefresh = false;
         try {
-            if (node) loaded = runtime.loadConfig(config.getUrl(), force);
-            String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
+            String json;
+            if (node) {
+                loaded = runtime.loadConfig(config.getUrl(), force);
+                json = loaded.json();
+                if (force) {
+                    lastUpdated = runtime.lastUpdated();
+                    lastUpdateError = runtime.lastUpdateError();
+                }
+            } else {
+                String url = UrlUtil.convert(config.getUrl());
+                String cached = force ? "" : readConfigCache(url);
+                if (!TextUtils.isEmpty(cached)) {
+                    // 2.1.4 缓存优先：TVBox/http 配置直接用上次保存的 JSON（秒开、离线可用），后台再静默刷新缓存
+                    json = cached;
+                } else {
+                    json = Decoder.getJson(url, TAG);
+                    String previous = readConfigCache(url);
+                    if (!isDepotJson(json)) writeConfigCache(url, json);
+                    if (force) lastUpdated = !TextUtils.equals(previous, json);
+                }
+            }
             runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
-            checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
+            BaseLoader.get().setForceJar(force);
+            try {
+                checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
+            } finally {
+                BaseLoader.get().setForceJar(false);
+            }
+            if (!node && !force && !isDepotJson(json)) refreshConfigCacheQuietly(UrlUtil.convert(config.getUrl()));
         } catch (Throwable e) {
             if (node) runtime.fail(loaded);
             throw e;
         }
+    }
+
+    /** 配置 JSON 的本地缓存文件（按 URL md5 命名）；离线也能启动、不用每次冷启动都联网拉 42KB 配置。 */
+    private static File configCache(String url) {
+        return new File(new File(Path.files(), "config"), Crypto.md5(url) + ".json");
+    }
+
+    private static String readConfigCache(String url) {
+        try {
+            File file = configCache(url);
+            if (!file.isFile() || file.length() == 0 || file.length() > 16L * 1024 * 1024) return "";
+            try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+                byte[] data = new byte[(int) file.length()];
+                int read = 0;
+                while (read < data.length) {
+                    int n = in.read(data, read, data.length - read);
+                    if (n < 0) break;
+                    read += n;
+                }
+                return read == data.length ? new String(data, StandardCharsets.UTF_8) : "";
+            }
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static void writeConfigCache(String url, String json) {
+        try {
+            if (TextUtils.isEmpty(json)) return;
+            Path.writeAtomically(configCache(url), json.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 懒加载：判断是不是「urls 仓库」型配置（这类不缓存，避免和内层配置递归）。 */
+    private static boolean isDepotJson(String json) {
+        return json != null && json.contains("\"urls\"") && !json.contains("\"sites\"");
+    }
+
+    /** 用了本地缓存后，后台静默拉一次最新 JSON 写回缓存（只写缓存，不打断当前使用）。 */
+    private void refreshConfigCacheQuietly(String url) {
+        if (TextUtils.isEmpty(url) || !url.startsWith("http")) return;
+        com.github.catvod.utils.Task.execute(() -> {
+            try {
+                String fresh = Decoder.getJson(url, TAG);
+                if (isDepotJson(fresh)) return;
+                if (!TextUtils.equals(fresh, readConfigCache(url))) writeConfigCache(url, fresh);
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     @Override

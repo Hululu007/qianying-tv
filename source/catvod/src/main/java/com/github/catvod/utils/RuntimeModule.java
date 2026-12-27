@@ -115,13 +115,21 @@ public enum RuntimeModule {
 
     private static volatile long lastRefresh;
 
+    /** Node.js 运行时已内嵌进 APK（:nodejs 模块），不再有外部模块包可查。 */
+    public boolean isEmbedded() {
+        return this == NODEJS;
+    }
+
     public static void refresh() {
         // 一次启动里多个 Activity 轮着 onResume，每次 refresh 都要对 8 个模块做 PackageManager IPC 查询；
         // 5 秒内重复调用直接复用上次结果，避免切入切出页面时卡顿。
         long now = System.currentTimeMillis();
         if (now - lastRefresh < 5000) return;
         lastRefresh = now;
-        for (RuntimeModule module : values()) module.refreshPackage();
+        for (RuntimeModule module : values()) {
+            if (module.isEmbedded()) continue;
+            module.refreshPackage();
+        }
     }
 
     private synchronized void refreshPackage() {

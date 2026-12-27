@@ -1,5 +1,16 @@
 # 更新日志
 
+## 2.1.4（2026-12-26）
+
+**性能优化：启动 / 资源加载提速（5 处），并做风险控制**
+
+1. **无 md5 的爬虫 jar 走本地缓存**（`JarLoader.loadJar`）：以前 jar 不带 `;md5;` 时每次启动都重新下载（宝盒的 `BH1116.jar` 1.22MB + 重新校验 dex + 跑 `spider.Init.init`）。现在本地 `cache/jar/<md5>.jar` 存在就直接用；只有缺失、md5 不符、或用户点「更新配置」（`BaseLoader.setForceJar(true)`）才联网下。下载仍有 3 次重试。
+2. **启动/切页时的 PackageManager IPC 与磁盘清理挪到后台**（`App.initRuntime` / `onActivityResumed` 用 `Task.execute`）、`RuntimeModule.refresh()` 跳过已内嵌的 NODEJS 模块（`isEmbedded()`）。
+3. **http（TVBox）配置 JSON 本地缓存**（`VodConfig.load`）：`files/config/<md5(url)>.json` 缓存上次的配置 JSON；启动/普通加载优先用缓存（秒开、离线可用），后台静默拉一次最新 JSON 只写缓存、不打断使用；`urls` 仓库型配置不缓存。「更新配置」按钮扩展到所有 http 配置（`VodConfig.updateConfig`，强制联网拉 JSON；`wasLastUpdateChanged()` / `getLastUpdateError()` 给界面提示）。
+4. **`Task.executor` 线程池 5 → 8**，配置加载/搜索/详情少排队。
+5. **`AppIconSwitcher.apply()`**：系统生效别名已是当前样式就直接 return，不再每次启动调 5 次 `setComponentEnabledSetting`。
+- 版本号 2.1.4（versionCode 2104）；SDK 口径不变 compileSdk 37 / targetSdk 36 / buildTools 37.0.0。
+
 ## 2.1.3（2026-12-26）
 
 **猫源配置改成「一次下载、本地缓存优先、手动更新」**

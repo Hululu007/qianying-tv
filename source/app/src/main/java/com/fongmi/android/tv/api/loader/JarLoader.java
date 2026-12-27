@@ -118,14 +118,26 @@ public class JarLoader extends SpiderLoader {
         }
     }
 
+    /** 2.1.4：用户点「更新配置」时置位——无 md5 的 jar 也强制重下（平时本地已有 jar 就优先用缓存）。 */
+    private volatile boolean forceDownload;
+
+    public void setForceDownload(boolean force) {
+        this.forceDownload = force;
+    }
+
     private void loadJar(String key, String jar) {
         String[] texts = jar.split(";md5;");
         String md5 = texts.length > 1 ? texts[1].trim() : "";
         if (md5.startsWith("http")) md5 = OkHttp.string(md5).trim();
         jar = texts[0];
         if (!md5.isEmpty() && Crypto.equals(Path.jar(jar), md5)) load(key, Path.jar(jar));
-        else if (jar.startsWith("http")) load(key, fetchJar(jar));
-        else if (jar.startsWith("file")) load(key, Path.local(jar));
+        else if (jar.startsWith("http")) {
+            File cached = Path.jar(jar);
+            // 2.1.4 缓存优先：没带 md5 的 jar（如宝盒的 BH1116.jar）以前每次启动都重新下载 1~2MB 并重新校验 dex；
+            // 本地已有完整 jar 就直接用，只有缺失 / md5 不符 / 用户手动更新（forceDownload）才联网下。
+            if (md5.isEmpty() && !forceDownload && cached.isFile() && cached.length() > 0) load(key, cached);
+            else load(key, fetchJar(jar));
+        } else if (jar.startsWith("file")) load(key, Path.local(jar));
     }
 
     /** 爬虫 jar 下载失败时重试（宝盒等源的 jar 所在 CDN 偶发超时，失败会被当成「爬虫加载失败」直接换站）。 */

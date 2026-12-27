@@ -101,10 +101,13 @@ public class App extends Application implements Application.ActivityLifecycleCal
     }
 
     private void initRuntime() {
-        RuntimeModule.refresh();
-        cleanRuntime();
         RuntimeReceiver.register(this);
         AppIconSwitcher.apply();
+        // 2.1.4：模块包查询（PackageManager IPC）与缓存清理（磁盘遍历）挪到后台线程，别占主线程拖慢首屏
+        com.github.catvod.utils.Task.execute(() -> {
+            RuntimeModule.refresh();
+            cleanRuntime();
+        });
     }
 
     private void cleanRuntime() {
@@ -142,8 +145,8 @@ public class App extends Application implements Application.ActivityLifecycleCal
     public void onActivityResumed(@NonNull Activity activity) {
         if (activity != activity()) this.activity = activity;
         RuntimeInstaller.resumeUpdate(activity);
-        // RuntimeModule.refresh 自带 5 秒节流，这里放到主线程空闲时再跑，别影响页面显示
-        get().handler.post(() -> RuntimeModule.refresh());
+        // RuntimeModule.refresh 自带 5 秒节流；放到后台线程，别占主线程
+        com.github.catvod.utils.Task.execute(RuntimeModule::refresh);
     }
 
     @Override

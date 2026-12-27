@@ -205,6 +205,11 @@ public class BaseLoader {
         if (recent) loader.setRecent(key);
     }
 
+    /** 2.1.4：手动「更新配置」时，让无 md5 的爬虫 jar 强制重新下载。 */
+    public void setForceJar(boolean force) {
+        jarLoader.setForceDownload(force);
+    }
+
     public DexClassLoader dex(String jar) {
         return jarLoader.dex(jar);
     }

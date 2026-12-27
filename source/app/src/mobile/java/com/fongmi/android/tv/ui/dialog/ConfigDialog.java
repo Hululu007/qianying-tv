@@ -78,8 +78,9 @@ public class ConfigDialog extends BaseAlertDialog {
         binding.input.setVisibility(edit ? View.VISIBLE : View.GONE);
         binding.url.setSelection(TextUtils.isEmpty(ori) ? 0 : ori.length());
         // 2.1.3：点播配置是猫源（index.js.md5）时显示「更新配置」：手动联网查 md5，有变化才下载
-        boolean node = type == 0 && com.fongmi.android.tv.api.node.NodeRuntime.isConfig(ori);
-        binding.update.setVisibility(node && !edit ? View.VISIBLE : View.GONE);
+        // 2.1.4：任何在线配置（cat 源 / http 配置）都可手动「更新配置」
+        boolean online = type == 0 && ori != null && ori.startsWith("http");
+        binding.update.setVisibility(online && !edit ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -99,19 +100,18 @@ public class ConfigDialog extends BaseAlertDialog {
         });
     }
 
-    /** 手动更新猫源配置：强制联网拉 md5 对比，有变化才下载；失败保留旧缓存。 */
+    /** 手动更新配置：猫源拉 md5 对比下载；http 配置重新拉 JSON 刷新缓存；失败保留旧缓存。 */
     private void onUpdateNode(View view) {
         String url = getConfig().getUrl();
-        if (!com.fongmi.android.tv.api.node.NodeRuntime.isConfig(url)) return;
+        if (url == null || !url.startsWith("http")) return;
         dismiss();
         com.fongmi.android.tv.utils.Notify.show(R.string.update_check);
-        com.fongmi.android.tv.api.config.VodConfig.updateNode(getConfig(), new com.fongmi.android.tv.impl.Callback() {
+        com.fongmi.android.tv.api.config.VodConfig.updateConfig(getConfig(), new com.fongmi.android.tv.impl.Callback() {
             @Override
             public void success() {
-                com.fongmi.android.tv.api.node.NodeRuntime runtime = com.fongmi.android.tv.api.node.NodeRuntime.get();
-                String error = runtime.lastUpdateError();
+                String error = com.fongmi.android.tv.api.config.VodConfig.get().getLastUpdateError();
                 if (!error.isEmpty()) com.fongmi.android.tv.utils.Notify.show(com.fongmi.android.tv.App.get().getString(R.string.config_update_node_kept, error));
-                else if (runtime.lastUpdated()) com.fongmi.android.tv.utils.Notify.show(R.string.config_update_node_updated);
+                else if (com.fongmi.android.tv.api.config.VodConfig.get().wasLastUpdateChanged()) com.fongmi.android.tv.utils.Notify.show(R.string.config_update_node_updated);
                 else com.fongmi.android.tv.utils.Notify.show(R.string.config_update_node_done);
             }
 

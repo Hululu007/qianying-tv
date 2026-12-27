@@ -29,6 +29,11 @@ public final class AppIconSwitcher {
 
     public static void apply(int style) {
         int builtin = Math.max(0, Math.min(style, Setting.IconStyles.length - 1));
+        // 2.1.4：系统里生效的别名已经是想要的那个 → 不用再逐个 setComponentEnabledSetting（每次启动省 5 次 IPC）
+        if (Setting.IconStyles[builtin].equals(enabledAlias())) {
+            Setting.putIconStyle(builtin);
+            return;
+        }
         PackageManager manager = realPackageManager();
         for (int i = 0; i < Setting.IconStyles.length; i++) {
             ComponentName name = new ComponentName(PACKAGE, PREFIX + Setting.IconStyles[i]);
