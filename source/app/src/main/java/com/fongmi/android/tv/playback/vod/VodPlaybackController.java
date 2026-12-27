@@ -486,6 +486,17 @@ public class VodPlaybackController {
         reloadPlayback();
     }
 
+    /**
+     * 2.1.5：PlayerManager 的 REFRESH 重试（onRefresh）路径调用。
+     * 这次重载也算本线路的一次尝试 —— 每条线路总共最多 2 次（首次 + 1 次重试），
+     * 以前 REFRESH 一次 + playbackError 的 retryPlayback 又一次 = 每条线路最多试 3 次，太磨时间。
+     */
+    public void refreshRetry() {
+        VodPlayRequest request = state.getPlayingRequest();
+        if (request != null) playbackRetry.tryAcquire(request.getKey(), request.getId());
+        refresh();
+    }
+
     private void reloadPlayback() {
         preloader.clear();
         host.stopPlaybackForRefresh();

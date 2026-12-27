@@ -1400,7 +1400,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected boolean onRefresh() {
-        mVod.refresh();
+        mVod.refreshRetry();
         return true;
     }
 

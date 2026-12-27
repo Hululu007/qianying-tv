@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.1.4**（versionCode 2104）
+- 当前版本：**2.1.5**（versionCode 2105）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,24 +23,22 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.1.4/   2.1.4 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.1.5/   2.1.5 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.1.4 改了什么（当前版本）
+## 2.1.5 改了什么（当前版本）
 
-1. **无 md5 爬虫 jar 缓存优先**：本地 jar 在就不重下（手动「更新配置」才强制刷新）。
-2. **启动 IPC/磁盘清理挪后台**：`RuntimeModule.refresh` 后台执行并跳过内嵌 NODEJS；`App.initRuntime` 的 `cleanRuntime` 也移到后台。
-3. **http 配置 JSON 缓存**：启动用缓存、后台静默刷新缓存；「更新配置」按钮对所有 http 配置可用（`VodConfig.updateConfig`）。
-4. `Task.executor` 5→8 线程。
-5. `AppIconSwitcher.apply` 已生效就不重复设组件状态。
-6. SDK 口径不变：compileSdk 37 / targetSdk 36 / buildTools 37.0.0。版本号 2.1.4（versionCode 2104）。
+1. **同站线路全失败后不换站**：线路切换确认真的起播（`lineStarted`）；自动换源搜索改为「片名包含关键词」；跨站 vod id 撞号（`siteKey|id`）；残留 sources 卡住时也重新搜索。
+2. **每条线路最多 2 次尝试**（`refreshRetry` 占掉重试配额，不再 首次+REFRESH+retryPlayback 三次）、单次超时 `TIMEOUT_PLAY`/`TIMEOUT_PARSE_DEF`/`TIMEOUT_PARSE_WEB` 30s→20s。
+3. SDK 口径不变：compileSdk 37 / targetSdk 36 / buildTools 37.0.0。版本号 2.1.5（versionCode 2105）。
 
-详细说明见 `releases/v2.1.4/README.md`。
+详细说明见 `releases/v2.1.5/README.md`。
 
 ## 之前的版本
 
+- **2.1.4** — 启动/加载提速 5 处（jar 缓存、后台 refresh、配置 JSON 缓存、线程池、图标）
 - **2.1.3** — 猫源配置缓存优先 + 手动「更新配置」
 - **2.1.2** — TV 搜索卡顿（FragmentPagerAdapter）、二维码显示不全修复
 - **2.1.1** — 播放报错先同集重载一次再换源、超时放宽、爬虫 jar 下载 3 次重试

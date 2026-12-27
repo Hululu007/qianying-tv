@@ -1126,7 +1126,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected boolean onRefresh() {
-        mVod.refresh();
+        mVod.refreshRetry();
         return true;
     }
 

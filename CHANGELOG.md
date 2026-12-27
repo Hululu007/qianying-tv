@@ -1,5 +1,18 @@
 # 更新日志
 
+## 2.1.5（2026-12-26）
+
+**修复：TVBox/猫源同站点线路全失败后不换其他站点；每条线路重试改成最多 2 次、单次超时缩短到 20s**
+
+- **线路切换后确认真的起播**（`VodFallbackPolicy.fallbackToNextLine`）：`selectFlag` 里找不到对应集数时会提前 return（不起播、也不再报错）→ 以前 `fallbackToNextLine` 仍返回 true，于是永久卡在这条线路，不再往下试、更不会去换站。现在 `selectFlag` 后核对 `lineStarted(flag)`（`pendingRequest` 指向新线路即算起播），没起播就继续下一条；全部线路都失败后进入换站。
+- **换站搜索不再被筛空**（`VodFallbackPolicy.mismatch`）：自动回落（`autoFallback`）以前要求片名与关键词**完全相等**，TVBox 各站片名普遍带后缀/括号/符号差异 → 搜索结果全被 `removeIf` 滤掉 → 换不了站。现在统一为「片名包含关键词」（与手动搜索一致）。
+- **跨站 vod id 撞号**（`VodFallbackPolicy` + `nextSource`）：CMS 站很多 vod id 是 `1/2/3…`，`host.getVodId().equals(item.getId())` / `failedIds` 只按 id 记，会把别站的合法候选误杀。现在 id 判断带上站点 key：`failedKey = siteKey + "|" + id`，当前项比较也同时比 `siteKey`。
+- **残留 sources 卡住**（`fallbackToNextSource`）：`sources` 非空但 `isAutoFallback=false`（用户手动选过源）时以前什么都不做 → 现在直接重新 `search(host.getVodName(), true)`。
+- **每条线路最多 2 次尝试**（`VodPlaybackController.refreshRetry` + `VideoActivity.onRefresh`）：PlayerManager 的 REFRESH 重试（`onRefresh → mVod.refresh()`）改成 `mVod.refreshRetry()`，会先把 `playbackRetry` 的「每集一次」配额用掉 —— 这样 REFRESH 重试一次后不会再叠 `retryPlayback` 的第二次（以前一条线路最多试 3 次：首次 + REFRESH + retryPlayback）。非 REFRESH 类错误仍由 `retryPlayback` 提供唯一一次重试。
+- **单次尝试超时缩短**（`Constant`）：`TIMEOUT_PLAY` 30s→20s、`TIMEOUT_PARSE_DEF` / `TIMEOUT_PARSE_WEB` 30s→20s（`TIMEOUT_VOD` 45s / `TIMEOUT_SEARCH` 45s 不动）。
+- 猫源（Node js.md5）、PY 源走同一套 `VodPlaybackController` / `VodFallbackPolicy`，一并生效。
+- 版本号 2.1.5（versionCode 2105）；SDK 口径不变 compileSdk 37 / targetSdk 36 / buildTools 37.0.0。
+
 ## 2.1.4（2026-12-26）
 
 **性能优化：启动 / 资源加载提速（5 处），并做风险控制**
