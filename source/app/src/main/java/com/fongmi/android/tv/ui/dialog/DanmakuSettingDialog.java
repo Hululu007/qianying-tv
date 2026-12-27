@@ -352,6 +352,7 @@ public final class DanmakuSettingDialog extends DialogFragment {
         new Thread(() -> {
             StringBuilder sb = new StringBuilder();
             try {
+                sb.append(getString(R.string.danmaku_api_test_sample, sampleEpisode.isEmpty() ? sampleName : sampleName + " " + sampleEpisode)).append('\n');
                 if (list.isEmpty()) {
                     sb.append(getString(R.string.danmaku_api_test_none));
                 } else {
@@ -364,12 +365,10 @@ public final class DanmakuSettingDialog extends DialogFragment {
                                 sb.append(getString(R.string.danmaku_api_test_empty, label)).append('\n');
                                 continue;
                             }
-                            int count = 0;
-                            try {
-                                count = com.fongmi.android.tv.danmaku.DanmakuApi.load(found.get(0).getUrl()).size();
-                            } catch (Exception ignored) {
-                            }
-                            sb.append(getString(R.string.danmaku_api_test_ok, label, found.size(), count)).append('\n');
+                            // 2.1.8：和播放时同一套 pickAndLoad（并发试最多 10 个候选），并显示没下到时的原因
+                            com.fongmi.android.tv.danmaku.DanmakuApi.PickResult pick = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoadWithDetail(found);
+                            if (pick.items.isEmpty()) sb.append(getString(R.string.danmaku_api_test_nodl, label, found.size(), pick.error)).append('\n');
+                            else sb.append(getString(R.string.danmaku_api_test_ok, label, found.size(), pick.items.size())).append('\n');
                         } catch (Exception e) {
                             sb.append(getString(R.string.danmaku_api_test_fail, label, e.getMessage() == null ? e.toString() : e.getMessage())).append('\n');
                         }
@@ -381,12 +380,9 @@ public final class DanmakuSettingDialog extends DialogFragment {
                     if (auto.isEmpty()) {
                         sb.append(getString(R.string.danmaku_api_test_auto_empty)).append('\n');
                     } else {
-                        int count = 0;
-                        try {
-                            count = com.fongmi.android.tv.danmaku.DanmakuApi.load(auto.get(0).getUrl()).size();
-                        } catch (Exception ignored) {
-                        }
-                        sb.append(getString(R.string.danmaku_api_test_auto, auto.size(), count)).append('\n');
+                        com.fongmi.android.tv.danmaku.DanmakuApi.PickResult pick = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoadWithDetail(auto);
+                        if (pick.items.isEmpty()) sb.append(getString(R.string.danmaku_api_test_auto_nodl, auto.size(), pick.error)).append('\n');
+                        else sb.append(getString(R.string.danmaku_api_test_auto, auto.size(), pick.items.size())).append('\n');
                     }
                 } catch (Exception e) {
                     sb.append(getString(R.string.danmaku_api_test_auto_fail, e.getMessage() == null ? e.toString() : e.getMessage())).append('\n');

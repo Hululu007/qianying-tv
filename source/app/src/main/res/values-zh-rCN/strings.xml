@@ -802,11 +802,11 @@
     <string name="version_downloading_btn">正在下载</string>
     <string name="danmaku_api_test">检测</string>
     <string name="danmaku_api_testing">正在检测弹幕接口…</string>
-    <string name="danmaku_api_test_ok">正常 · %1$s → %2$d 个结果，%3$d 条弹幕</string>
-    <string name="danmaku_api_test_empty">无结果 · %1$s</string>
+    <string name="danmaku_api_test_ok">正常 · %1$s → 搜到 %2$d 个候选，下到 %3$d 条弹幕</string>
+    <string name="danmaku_api_test_empty">无结果 · %1$s（接口连通，但没搜到这个片名）</string>
     <string name="danmaku_api_test_fail">失败 · %1$s：%2$s</string>
     <string name="danmaku_api_test_none">还没有填写弹幕搜索接口</string>
-    <string name="danmaku_api_test_auto">自动采集：搜到 %1$d 个源，共 %2$d 条弹幕</string>
+    <string name="danmaku_api_test_auto">自动采集：共 %1$d 个候选，下到 %2$d 条弹幕</string>
     <string name="danmaku_api_test_auto_empty">自动采集没搜到这个片名的弹幕</string>
     <string name="danmaku_api_test_auto_fail">自动采集失败：%1$s</string>
     <string name="web_qrcode_title">扫码配置</string>
@@ -816,4 +816,7 @@
     <string name="config_update_node_done">配置已是最新</string>
     <string name="config_update_node_updated">配置已更新</string>
     <string name="config_update_node_kept">更新失败，继续使用本地缓存：%1$s</string>
+    <string name="danmaku_api_test_sample">检测片名：%1$s</string>
+    <string name="danmaku_api_test_nodl">正常 · %1$s → 搜到 %2$d 个候选，但没下到弹幕：%3$s</string>
+    <string name="danmaku_api_test_auto_nodl">自动采集：共 %1$d 个候选，但没下到弹幕：%2$s</string>
 </resources>

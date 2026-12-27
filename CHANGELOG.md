@@ -1,5 +1,19 @@
 # 更新日志
 
+## 2.1.8（2026-12-27）
+
+**弹幕「检测」结果更清楚；兼容老版本 danmu_api（弹弹Play 兼容接口）**
+
+- **检测输出重写**（`DanmakuSettingDialog.testApis` + `DanmakuApi.pickAndLoadWithDetail`）：
+  - 第一行显示本次检测用的片名/集数（`检测片名：xxx 第1集`）；
+  - 逐条：`正常 · 接口 N → 搜到 M 个候选，下到 K 条弹幕` / `正常 · 接口 N → 搜到 M 个候选，但没下到弹幕：<原因>` / `无结果 · 接口 N（接口连通，但没搜到这个片名）` / `失败 · 接口 N：<异常>`；
+  - 用和播放时同一套 `pickAndLoad`（并发试最多 10 个候选），不再只看第 1 条；失败原因（timeout / HTTP 状态码 / 返回 0 条弹幕 / 超过 20 秒没下载完）直接显示；
+  - 末尾自动采集行同样显示候选数 + 实际下到条数或原因。
+- **老版本 danmu_api 兼容**（`DanmakuApi.searchDanmuApiEpisodes` + `apiBase` + `episodeDigits`）：
+  - 实测像 `https://dmfl.us.ci/87654321` 这类 LogVar 部署是旧版，没有 `/api/v2/fongmi/danmaku`（404），只有弹弹Play 兼容接口。现在 FongMi 端点没结果时自动回退：`GET <base>/api/v2/search/episodes?anime=<片名>` → 取 `animes[].episodes[]`（`episodeId`/`episodeTitle`）→ 生成候选 `url = <base>/api/v2/comment/<episodeId>?format=xml`，并按集号（第N集/第N话/数字 N）排序，最匹配的排最前；最多 40 个候选。
+  - 弹幕下载超时 `LOAD_TIMEOUT_MS` 12s → 20s（慢速 danmu_api 聚合接口 12s 常超时）。
+- 版本号 2.1.8（versionCode 2108）；SDK 口径不变 compileSdk 37 / targetSdk 36 / buildTools 37.0.0。
+
 ## 2.1.7（2026-12-26）
 
 **接入 danmu_api（huangxd-/danmu_api，LogVar 弹幕 API 服务器）——部署地址可直接填进弹幕接口**
