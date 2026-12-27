@@ -1836,7 +1836,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                     items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(list);
                 }
                 if (items.isEmpty()) {
-                    runOnUiThread(() -> {
+                    // 2.1.10：只有手动点搜索/重新加载才提示「未找到」；自动加载在视频刚打开时片名/集数还不一定对，静默失败即可
+                    if (manual) runOnUiThread(() -> {
                         if (isFinishing() || isDestroyed()) return;
                         Notify.show(R.string.danmaku_not_found);
                     });
@@ -1850,7 +1851,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                     Notify.show(getString(R.string.danmaku_loaded, loaded.size()));
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> {
+                if (manual) runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     Notify.show(e.getMessage() == null ? e.toString() : e.getMessage());
                 });

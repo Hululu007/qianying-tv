@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.1.9**（versionCode 2109）
+- 当前版本：**2.1.10**（versionCode 2110）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,20 +23,24 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.1.9/   2.1.9 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.1.10/   2.1.10 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.1.9 改了什么（当前版本）
+## 2.1.10 改了什么（当前版本）
 
-1. **弹幕搜索/下载超时统一到 1 分钟**：`SEARCH_TIMEOUT_MS` 8s→60s、`LOAD_TIMEOUT_MS` 20s→60s（搜索、老版 danmu_api 回退、弹弹Play、内容下载、并发总等待全部覆盖），慢速弹幕 API 能等到结果。
-2. SDK 口径不变：compileSdk 37 / targetSdk 36 / buildTools 37.0.0。版本号 2.1.9（versionCode 2109）。
+1. **弹幕请求跟随 301/302 重定向**（`DanmakuApi.netClient`，替换 5 处不跟重定向的客户端）。
+2. **多接口候选合并**：第一个非空后再等 4s 收其他接口的结果，按接口交错合并（最多 10 条）→ `pickAndLoad` 并发试，不再因某个接口全 301 就整体 0 条。
+3. **「未找到当前视频弹幕源」只在手动操作时提示**（两端 `VideoActivity` 自动加载静默失败）。
+4. **文件名风格片名清洗**：`nameVariants` 增加去「· 7.9G · MKV」尾部、去英文 dot 文件名（→ 中文片名）、去 1080p/WEB-DL/H264/DDP5.1 等 tag 的变体。
+5. SDK 口径不变：compileSdk 37 / targetSdk 36 / buildTools 37.0.0。版本号 2.1.10（versionCode 2110）。
 
-详细说明见 `releases/v2.1.9/README.md`。
+详细说明见 `releases/v2.1.10/README.md`。
 
 ## 之前的版本
 
+- **2.1.9** — 弹幕搜索/下载超时统一 60s
 - **2.1.8** — 弹幕「检测」更清楚 + 老版 danmu_api 兼容（search/episodes 回退）
 - **2.1.7** — 接入 danmu_api（LogVar）部署地址（FongMi 端点）
 - **2.1.6** — 弹幕提速（搜索/下载并发）+ 源弹幕优先（自动采集开时）

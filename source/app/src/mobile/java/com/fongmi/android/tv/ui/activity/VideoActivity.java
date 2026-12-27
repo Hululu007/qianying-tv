@@ -1349,7 +1349,9 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
                     // 等下一次 READY/detail 还能重试；确实一个源都没有才把这个关键词记成失败
                     if (list == null || list.isEmpty()) mDanmakuFailedKey = key;
                     else mDanmakuKey = "";
-                    runOnUiThread(() -> {
+                    // 2.1.10：只有手动点搜索/重新加载才提示「未找到」；自动加载在视频刚打开时片名/集数还不一定对，
+                    // 失败了立刻弹这句很误导（稍后元数据到位会自动重试）
+                    if (manual) runOnUiThread(() -> {
                         if (isFinishing() || isDestroyed()) return;
                         Notify.show(R.string.danmaku_not_found);
                     });
@@ -1368,7 +1370,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
                 });
             } catch (Exception e) {
                 mDanmakuFailedKey = key;
-                runOnUiThread(() -> {
+                if (manual) runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     Notify.show(e.getMessage() == null ? e.toString() : e.getMessage());
                 });
