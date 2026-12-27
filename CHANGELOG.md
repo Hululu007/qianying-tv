@@ -1,5 +1,18 @@
 # 更新日志
 
+## 2.1.7（2026-12-26）
+
+**接入 danmu_api（huangxd-/danmu_api，LogVar 弹幕 API 服务器）——部署地址可直接填进弹幕接口**
+
+- 读了 `huangxd-/danmu_api`：它兼容弹弹Play 规范并额外提供 FongMi 专用接口 `GET|POST /api/v2/fongmi/danmaku?name=&episode=`（返回 `[{name,url}]`，`url` 形如 `<base>/api/v2/comment/<id>?format=xml`），也兼容 `/danmaku`、`/danmaku/api/v2/fongmi/danmaku` 以及直接填部署根地址（如 `http://192.168.1.7:9321`、带 token `http://192.168.1.7:9321/87654321`）。
+- `DanmakuApi.searchGeneric()` 拆成 `candidateEndpoints()` + `searchEndpoint()`：
+  - 先按用户填的地址原样请求（保持原有行为）；
+  - 没结果再试它的 FongMi 兼容端点：`.../api/v2/fongmi/danmaku` 已写完 → 原样；`.../api/v2` → 加 `/fongmi/danmaku`；`.../danmaku` → 加 `/api/v2/fongmi/danmaku`；根地址 / 带 token 地址 → 加 `/api/v2/fongmi/danmaku`。带 `{name}`/`{episode}` 占位符或带 `?` 的地址不再追加。
+  - 返回的 `[{name,url}]` 走原有 `parseList`（数组 + name/url 已支持），`url` 是 B 站标准 XML（`?format=xml`，8 字段 `p`），`DanmakuParser.parseBytes` 的 XML 分支本来就能解析 —— 搜索 → 下载 → 解析整条链路打通。
+  - 弹幕设置面板「添加」输入框提示改为：`例如 https://example.com/dm?name={name}&episode={episode} 或 danmu_api 部署地址 http://192.168.1.7:9321/87654321`（danmu_api 默认 token 87654321 可不带）。
+  - 「检测」按钮走同一个 `searchApi → searchGeneric`，所以填 danmu_api 地址也能检测通不通。
+- 版本号 2.1.7（versionCode 2107）；SDK 口径不变 compileSdk 37 / targetSdk 36 / buildTools 37.0.0。
+
 ## 2.1.6（2026-12-26）
 
 **弹幕提速：搜索/下载并发化；弹幕来源优先级按「自动采集」开关区分**

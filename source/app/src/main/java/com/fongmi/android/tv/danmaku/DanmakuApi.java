@@ -182,12 +182,45 @@ public final class DanmakuApi {
 
     /** 通用搜索接口：网址带 {name}/{episode} 时用 GET，否则 POST 表单；返回 [{name,url}]。 */
     private static List<Danmaku> searchGeneric(String api, String name, String episode) throws IOException {
+        // 2.1.7：一个接口地址可能先按原样请求没结果，再试它的 FongMi 兼容端点（danmu_api / LogVar 部署地址）
+        for (String endpoint : candidateEndpoints(api)) {
+            List<Danmaku> items = searchEndpoint(endpoint, name, episode);
+            if (!items.isEmpty()) return items;
+        }
+        return new ArrayList<>();
+    }
+
+    /**
+     * 2.1.7：支持 danmu_api（huangxd-/danmu_api，LogVar 弹幕 API 服务器）部署地址直接当弹幕接口用。
+     * 它兼容弹弹Play 接口规范并提供 FongMi 专用接口 GET|POST /api/v2/fongmi/danmaku?name=&episode=
+     * （返回 [{name,url}]，url 是 .../api/v2/comment/<id>?format=xml，本工程 parseList + DanmakuParser XML 都能吃）。
+     * 用户在弹幕接口里填 http://ip:9321 、http://ip:9321/<token> 、.../danmaku 、.../api/v2 、
+     * .../api/v2/fongmi/danmaku 都能被归一化到正确的端点。
+     */
+    private static List<String> candidateEndpoints(String api) {
+        List<String> endpoints = new ArrayList<>();
+        if (TextUtils.isEmpty(api)) return endpoints;
+        String value = api.trim();
+        endpoints.add(value);
+        if (value.contains("{name}") || value.contains("{episode}") || value.contains("?")) return endpoints;
+        String base = value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+        if (base.isEmpty()) return endpoints;
+        String danmuApi;
+        if (base.endsWith("/api/v2/fongmi/danmaku")) danmuApi = base;
+        else if (base.endsWith("/api/v2")) danmuApi = base + "/fongmi/danmaku";
+        else if (base.endsWith("/danmaku")) danmuApi = base + "/api/v2/fongmi/danmaku";
+        else danmuApi = base + "/api/v2/fongmi/danmaku";
+        if (!endpoints.contains(danmuApi)) endpoints.add(danmuApi);
+        return endpoints;
+    }
+
+    private static List<Danmaku> searchEndpoint(String api, String name, String episode) throws IOException {
         List<Danmaku> items = new ArrayList<>();
         OkHttpClient client = OkHttp.client(false, SEARCH_TIMEOUT_MS);
         Request request;
         String n = encode(name);
         String e = encode(episode == null ? "" : episode);
-        String base = api;
+        String base;
         if (api.contains("{name}") || api.contains("{episode}")) {
             String url = api.replace("{name}", n).replace("{episode}", e);
             request = new Request.Builder().url(url).get().build();

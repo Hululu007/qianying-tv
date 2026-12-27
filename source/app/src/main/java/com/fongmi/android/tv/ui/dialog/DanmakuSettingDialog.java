@@ -328,7 +328,7 @@ public final class DanmakuSettingDialog extends DialogFragment {
 
     /** 多条搜索接口：一行一个（名称 + 地址），可增删；「检测」联网验证接口与内置源是否可用。 */
     private void bindApiList() {
-        binding.apiAdd.setOnClickListener(view -> openInput(R.string.danmaku_api, "", "https://example.com/danmaku/search?name={name}&episode={episode}", value -> {
+        binding.apiAdd.setOnClickListener(view -> openInput(R.string.danmaku_api, "", "例如 https://example.com/dm?name={name}&episode={episode} 或 danmu_api 部署地址 http://192.168.1.7:9321/87654321", value -> {
             if (value.isEmpty()) return;
             DanmakuSetting.addApi("", value);
             refreshApiList();
