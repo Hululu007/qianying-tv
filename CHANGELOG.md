@@ -1,5 +1,15 @@
 # 更新日志
 
+## 2.1.9（2026-12-27）
+
+**弹幕搜索/下载超时统一放宽到 1 分钟（60 秒）**
+
+- `danmaku/DanmakuApi`：`SEARCH_TIMEOUT_MS` 8s → **60s**、`LOAD_TIMEOUT_MS` 20s → **60s**。
+  - 覆盖：接口搜索（`searchEndpoint`：GET 模板/表单 POST）、老版 danmu_api 回退（`searchDanmuApiEpisodes`）、弹弹Play 搜索（`searchDandan`）、弹幕内容下载（`fetchBytes`：http / seg.so）、弹弹Play 弹幕（`loadDandan`）、搜索并发总等待（`searchApisParallel` deadline）、候选下载总等待（`pickAndLoadWithDetail` deadline，超时文案自动显示「超过 60 秒没下载完」）。
+  - 目的：让慢速弹幕 API（比如 dmfl.us.ci 那类聚合服务器，单次下载要 30~40 秒）能等到结果，不再 8~20 秒就判超时。
+  - OkHttp 侧是 `connectTimeout/readTimeout/writeTimeout = 60s`；整批候选的总等待也放宽到 60s。
+- 版本号 2.1.9（versionCode 2109）；SDK 口径不变 compileSdk 37 / targetSdk 36 / buildTools 37.0.0。
+
 ## 2.1.8（2026-12-27）
 
 **弹幕「检测」结果更清楚；兼容老版本 danmu_api（弹弹Play 兼容接口）**

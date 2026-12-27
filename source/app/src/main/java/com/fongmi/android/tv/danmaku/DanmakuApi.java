@@ -44,10 +44,10 @@ public final class DanmakuApi {
         thread.setDaemon(true);
         return thread;
     });
-    /** 搜索接口单次请求超时（原来 20s，太久了）。 */
-    private static final long SEARCH_TIMEOUT_MS = 8000;
+    /** 2.1.9：弹幕相关请求全部放宽到 1 分钟（慢速 danmu_api 聚合接口 20s 仍不够）。 */
+    private static final long SEARCH_TIMEOUT_MS = 60000;
     /** 下载弹幕内容单次请求超时。 */
-    private static final long LOAD_TIMEOUT_MS = 20000;
+    private static final long LOAD_TIMEOUT_MS = 60000;
 
     private DanmakuApi() {
     }
