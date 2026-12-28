@@ -1,5 +1,21 @@
 # 更新日志
 
+## 2.2.0（2026-12-28）
+
+**弹幕模块按执行文书全面优化（19 项：换集重载 / 缓存取消 / 分层超时 / 渲染 / 检测 / 清理）+ 网页端上传修复**
+
+- **TV 端换集自动重载弹幕**（TASK-01，`leanback/VideoActivity`）：去重键由 `long vodId` 改为字符串 `vodId|集名`（同剧第 1/2/3 集各搜一次）；集数优先 `VodPlaybackInfo.get().episodeName()`、退回 `mHistory.getVodRemarks()`（不再拿「更新至12集」整句当集数）；失败分支对齐手机端（有候选下载失败 → 清 key 下次重试，无候选才记失败 key）；手动「重新加载」重置 key。
+- **缓存 / 取消 / 客户端复用**（TASK-02，`DanmakuApi`）：`OkHttpClient` 按超时档位静态复用；搜索结果缓存（key `name|episode|apis`，成功 30 分钟 / 空结果 45 秒，容量 128）+ 弹幕内容缓存（`url`，成功 2 小时 / 失败 45 秒，容量 64）；`ACTIVE_CALLS` 在途 Call 登记，`cancelAll()` 在两端播放页 `onDestroy` / 切集 / 换线路时调用；手动重新加载 `force=true` 绕过缓存。
+- **分层超时**（TASK-03）：单请求默认 25 秒（可配置 15/25/40/60 秒，弹幕设置面板新增「加载超时」行），首包到达后只再等 3 秒（`SEARCH_GRACE_MS`），搜索+下载共享 45 秒总预算（`newLoadBudget()`），「检测」统一 60 秒。
+- **弹弹Play 兜底按集数筛选**（TASK-04）：`searchDandan()` 用 `episodeDigits()` 把命中集号（第N集/第N话/数字 N）的排前、其余排后，单部番剧上限 40 条；episode 为空保持原顺序。
+- **渲染正确性**（TASK-05～11，`DanmakuView`）：暂停冻结（`setPaused`，恢复后整体顺延暂停时长）+ 顶/底固定弹幕静态分配轨道（各 4 条，满则丢弃）；设置缓存 `refreshSettings()`（字号/颜色/速度/透明度立即生效）+ 字号 = 全局 × clamp(item.size/25, 0.7, 1.8)；`PositionProvider` 每帧取进度（不依赖进度回调频率，不再成批涌出）；渐变 Shader `LruCache` 缓存（宽度 16px 档位 + 两色，绘制时 `canvas.translate`）；高密弹幕每帧预算 `min(24, 64-pending)`、过期（>3 秒）丢弃不补发、不叠字。
+- **解析与请求规范**（TASK-07/19，`DanmakuParser`）：JSON 时间按字段判单位（`progress`/`timeMs`/`offset_time` 毫秒，`time`/`t` 秒，未知字段才按量级兜底）；响应体上限 8 MB；`Referer` 只在 bilibili host 附加；XML `p` 属性兼容单/双引号，`unescape` 补 `&#x27;/&apos;/&#34;` 等实体，解析结果按 `(time,text)` 去重。
+- **「检测」并发化**（TASK-09，`DanmakuSettingDialog.testApis`）：各接口并行检测、按原顺序汇总（`Future[]` 按索引取），总时限 60 秒（超时标「未完成：60 秒内没返回」），关闭面板取消在途检测 Call（`cancelDetection()`，与播放请求的 `cancelAll()` 分开）。
+- **手动点选候选逐条兜底**（TASK-15）：`DanmakuSearchDialog` 选中后把「选中项→末尾」的候选列表交给 `onDanmakuPicked(List)`，依次尝试、失败回退下一条（复用 `pickAndLoadWithDetail`）。
+- **其他清理**（TASK-12/13/14/16/17）：弹弹Play 签名改为 `base64(sha256(AppId+Timestamp+Path+AppSecret))` + `X-Timestamp`；`isSpiderFirst()` 显式决定源弹幕/接口优先级（默认 true）；`removeApi()` 补 `notifyApiChanged()`；失败原因汇总全部（如「HTTP 401 ×3、超时 ×2」）写入 `PickResult.error`；删除未用成员。
+- **网页端上传修复**（手机/电脑网页「本地」面板）：选中文件改存数组快照（部分手机浏览器会清空 `input.files`，点「确定」后静默无反应）；上传失败/模块缺失不再静默、改为 toast 提示；上一次上传失败后任务停在原地导致后续新选文件永远排队 → 自动作废旧条目并续跑；去掉 `||=` 语法提高旧浏览器兼容。
+- 版本号 2.2.0（versionCode 2200）；SDK 口径不变 compileSdk 37 / targetSdk 36 / buildTools 37.0.0。
+
 ## 2.1.10（2026-12-27）
 
 **修复：弹幕接口搜到候选却下不到（301 不跟重定向 / 只试第一个接口的候选）、刚开播就弹「未找到当前视频弹幕源」、文件名风格片名搜不到**

@@ -6,6 +6,7 @@ let currentFileDir = false;
 let fileChangeAction = '';
 let fileChangeFiles = null;
 let currentFiles = [];
+let pendingUploadFiles = [];
 let fileSelecting = false;
 let fileBusy = false;
 let fileBatchMessage = '';
@@ -555,19 +556,31 @@ function uploadFile() {
 function onFileSelected() {
     const files = document.getElementById('file_uploader').files;
     if (files.length === 0) return;
-    renderDialogFiles('uploadTipContent', files);
+    // 选中的文件存成数组：部分手机浏览器在弹窗/切前后会把 input.files 清空 → 点「确定」时读到空列表就什么也不做
+    pendingUploadFiles = Array.from(files);
+    renderDialogFiles('uploadTipContent', pendingUploadFiles);
     openDialog('uploadTip');
 }
 
 async function confirmUpload(yes) {
     closeDialog('uploadTip');
+    const files = pendingUploadFiles;
+    pendingUploadFiles = [];
     if (yes !== 1) return;
-    const files = $('#file_uploader')[0].files;
-    if (files.length === 0) return;
+    if (!files.length) {
+        warnToast(t('uploadFailed'));
+        return;
+    }
     const root = currentRoot;
-    const success = await window.uploadTransfer.send(files, root);
-    $('#file_uploader').val('');
-    if (success && currentRoot === root) listFile(root);
+    try {
+        // upload.js 没加载/加载失败时不能静默什么都不做：把原因显示出来
+        if (!window.uploadTransfer) throw new Error('upload module unavailable');
+        const success = await window.uploadTransfer.send(files, root);
+        $('#file_uploader').val('');
+        if (success && currentRoot === root) listFile(root);
+    } catch (error) {
+        warnToast((error && error.message) || t('uploadFailed'));
+    }
 }
 
 function showNewFolderDialog() {

@@ -58,8 +58,19 @@ class UploadTransfer {
         if (!Number.isInteger(threads) || threads < 0 || threads > 4) throw new Error('Invalid upload threads');
         const entries = Array.from(files, file => ({ file, path, loaded: 0, status: 'uploadQueued', cancelled: false, error: '' }));
         if (this.job) {
+            // 上一次任务失败/暂停后停在原地（!running）：新选的文件不能被塞进死任务里干等。
+            // 没传完的旧条目作废跳过，让 uploadFiles 从新条目接着跑（失败的那条仍可单独重试）。
+            if (!this.running && !this.job.manualPaused) {
+                for (const old of this.files) {
+                    if (old.status !== 'uploadDone' && !old.cancelled) {
+                        old.cancelled = true;
+                        old.status = 'uploadCancelled';
+                    }
+                }
+            }
             this.files.push(...entries);
             this.refresh();
+            if (!this.running) this.resume();
             return this.job.promise;
         }
         this.files = entries;
@@ -217,7 +228,7 @@ class UploadTransfer {
                 pending.delete(offset);
                 received += size;
                 if (!parallel) cursor = end;
-                complete ||= reply.complete;
+                complete = complete || reply.complete;
                 progress();
                 return size;
             } catch (error) {
