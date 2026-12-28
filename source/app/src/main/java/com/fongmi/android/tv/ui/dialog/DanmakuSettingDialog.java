@@ -159,6 +159,7 @@ public final class DanmakuSettingDialog extends DialogFragment {
         bindColors();
         bindSliders();
         bindFps();
+        bindTimeout();
         bindFollowSpeed();
         bindAuto();
         bindApiList();
@@ -188,6 +189,7 @@ public final class DanmakuSettingDialog extends DialogFragment {
         binding.areaSeek.setValue(DanmakuSetting.getArea());
         binding.areaValue.setText(DanmakuSetting.getArea() + "%");
         binding.fpsValue.setText(DanmakuSetting.getFps() + " ▼");
+        binding.timeoutValue.setText(getString(R.string.danmaku_timeout_value, DanmakuSetting.getTimeoutMs() / 1000));
         binding.followSwitch.setChecked(DanmakuSetting.isFollowSpeed());
         binding.autoSwitch.setChecked(DanmakuSetting.isAuto());
         binding.autoHint.setText(DanmakuSetting.isAuto() ? R.string.danmaku_auto_on_hint : R.string.danmaku_auto_off_hint);
@@ -302,6 +304,22 @@ public final class DanmakuSettingDialog extends DialogFragment {
         int next = DanmakuSetting.FPS[(index + 1) % DanmakuSetting.FPS.length];
         DanmakuSetting.putFps(next);
         binding.fpsValue.setText(next + " ▼");
+        notifyChanged();
+    }
+
+    /** 2.2.0（TASK-03）：加载超时档位 15 / 25 / 40 / 60 秒（默认 25 秒），点一下切下一档。 */
+    private void bindTimeout() {
+        binding.timeoutValue.setText(getString(R.string.danmaku_timeout_value, DanmakuSetting.getTimeoutMs() / 1000));
+        binding.timeoutRow.setOnClickListener(view -> cycleTimeout());
+    }
+
+    private void cycleTimeout() {
+        int current = DanmakuSetting.getTimeoutMs();
+        int index = 0;
+        for (int i = 0; i < DanmakuSetting.TIMEOUTS.length; i++) if (DanmakuSetting.TIMEOUTS[i] == current) index = i;
+        int next = DanmakuSetting.TIMEOUTS[(index + 1) % DanmakuSetting.TIMEOUTS.length];
+        DanmakuSetting.putTimeoutMs(next);
+        binding.timeoutValue.setText(getString(R.string.danmaku_timeout_value, next / 1000));
         notifyChanged();
     }
 

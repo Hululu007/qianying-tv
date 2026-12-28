@@ -819,4 +819,6 @@
     <string name="danmaku_api_test_sample">检测片名：%1$s</string>
     <string name="danmaku_api_test_nodl">正常 · %1$s → 搜到 %2$d 个候选，但没下到弹幕：%3$s</string>
     <string name="danmaku_api_test_auto_nodl">自动采集：共 %1$d 个候选，但没下到弹幕：%2$s</string>
+    <string name="danmaku_timeout_title">加载超时</string>
+    <string name="danmaku_timeout_value">%1$d 秒 ▼</string>
 </resources>

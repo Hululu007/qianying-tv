@@ -950,12 +950,14 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public void onItemClick(Flag item) {
+        com.fongmi.android.tv.danmaku.DanmakuApi.cancelAll();
         mVod.selectFlag(item);
     }
 
     @Override
     public void onItemClick(Episode item) {
         if (shouldEnterFullscreen(item)) return;
+        com.fongmi.android.tv.danmaku.DanmakuApi.cancelAll();
         mVod.selectEpisode(item);
     }
 
@@ -1329,20 +1331,25 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mDanmakuKey = key;
         com.fongmi.android.tv.setting.DanmakuSetting.putLastQuery(keyword, ep);
         Notify.show(R.string.danmaku_loading);
+        final boolean force = manual;
+        final long budget = com.fongmi.android.tv.danmaku.DanmakuApi.newLoadBudget();
         new Thread(() -> {
             try {
                 boolean auto = com.fongmi.android.tv.setting.DanmakuSetting.isAuto();
                 java.util.List<com.fongmi.android.tv.danmaku.DanmakuItem> items = new java.util.ArrayList<>();
-                // 2.1.6：自动采集打开 → 资源自带弹幕优先加载，拿不到再走接口/自动搜索；
-                // 自动采集关闭 → 直接用接口（DanmakuApi.search 在 isAuto()==false 时不会带弹弹Play 兜底）
-                if (auto && mSourceDanmaku != null && !mSourceDanmaku.isEmpty()) {
-                    items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(mSourceDanmaku);
+                // TASK-13：自动采集开 + isSpiderFirst() → 源弹幕优先；否则接口优先、源弹幕兜底
+                boolean spiderFirst = auto && com.fongmi.android.tv.setting.DanmakuSetting.isSpiderFirst();
+                if (spiderFirst && mSourceDanmaku != null && !mSourceDanmaku.isEmpty()) {
+                    items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(mSourceDanmaku, force, budget);
                 }
                 java.util.List<com.fongmi.android.tv.bean.Danmaku> list = null;
                 if (items.isEmpty()) {
-                    list = com.fongmi.android.tv.danmaku.DanmakuApi.search(keyword, ep);
+                    list = com.fongmi.android.tv.danmaku.DanmakuApi.search(keyword, ep, force, budget);
                     // 候选源并发下载：谁先拿到非空弹幕用谁
-                    items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(list);
+                    items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(list, force, budget);
+                }
+                if (items.isEmpty() && !spiderFirst && auto && mSourceDanmaku != null && !mSourceDanmaku.isEmpty()) {
+                    items = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoad(mSourceDanmaku, force, budget);
                 }
                 if (items.isEmpty()) {
                     // 搜到候选源但一条都下不到（源失效/格式不支持）时不清 key、也不拉黑，
@@ -2080,6 +2087,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected void onDestroy() {
+        com.fongmi.android.tv.danmaku.DanmakuApi.cancelAll();
         if (mVod != null) mVod.releaseNativeSkip();
         mClock.release();
         saveHistory(true);

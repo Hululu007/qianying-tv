@@ -16,6 +16,12 @@ public class DanmakuSetting {
     public static final int COLOR_FIXED = 2;
     public static final int COLOR_GRADIENT = 3;
 
+    /** 2.2.0（TASK-03）：弹幕单次请求超时档位（毫秒）；默认 25000（25 秒），可在弹幕设置里调高。 */
+    public static final int[] TIMEOUTS = {15000, 25000, 40000, 60000};
+    public static final int TIMEOUT_DEFAULT = 25000;
+    public static final int TIMEOUT_MIN = 15000;
+    public static final int TIMEOUT_MAX = 60000;
+
     /** 可选颜色：白、黄、青、粉、紫、淡紫、青绿、橙、红。 */
     public static final int[] COLORS = {0xFFFFFFFF, 0xFFFFE94D, 0xFF4DD8FF, 0xFFFF87B2, 0xFF9E8CFF, 0xFFD9CCFF, 0xFF3ED6C4, 0xFFFFA64D, 0xFFFF6B6B};
     public static final int[] FPS = {30, 60, 90, 120};
@@ -36,8 +42,12 @@ public class DanmakuSetting {
         Prefers.put("danmaku_auto", auto);
     }
 
+    /**
+     * 2.2.0（TASK-13）：自动采集打开时，源弹幕（Result.danmaku）是否优先于搜索接口。
+     * 默认 true —— 与 2.1.6 起「自动采集开 → 源弹幕优先，其次接口」的行为一致。
+     */
     public static boolean isSpiderFirst() {
-        return Prefers.getBoolean("danmaku_spider_first", false);
+        return Prefers.getBoolean("danmaku_spider_first", true);
     }
 
     public static void putSpiderFirst(boolean first) {
@@ -133,6 +143,7 @@ public class DanmakuSetting {
         if (index < 0 || index >= list.size()) return;
         list.remove(index);
         saveApiList(list);
+        notifyApiChanged();
     }
 
     public static class ApiItem {
@@ -216,6 +227,15 @@ public class DanmakuSetting {
 
     public static void putFps(int fps) {
         Prefers.put("danmaku_fps", Math.clamp(fps, 15, 120));
+    }
+
+    /** 2.2.0（TASK-03）：弹幕搜索/下载单次请求超时（毫秒），默认 25000，允许 15000–60000。 */
+    public static int getTimeoutMs() {
+        return Math.clamp(Prefers.getInt("danmaku_timeout_ms", TIMEOUT_DEFAULT), TIMEOUT_MIN, TIMEOUT_MAX);
+    }
+
+    public static void putTimeoutMs(int ms) {
+        Prefers.put("danmaku_timeout_ms", Math.clamp(ms, TIMEOUT_MIN, TIMEOUT_MAX));
     }
 
     public static boolean isFollowSpeed() {

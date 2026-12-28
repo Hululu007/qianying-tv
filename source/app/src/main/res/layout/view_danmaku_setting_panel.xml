@@ -342,7 +342,7 @@
                 android:focusableInTouchMode="true"
                 android:gravity="center_vertical"
                 android:nextFocusUp="@id/areaSeek"
-                android:nextFocusDown="@id/followRow"
+                android:nextFocusDown="@id/timeoutRow"
                 android:orientation="horizontal"
                 android:paddingStart="12dp"
                 android:paddingTop="4dp"
@@ -372,6 +372,48 @@
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
+            <!-- 加载超时（2.2.0 TASK-03：单次请求超时 15/25/40/60 秒，默认 25 秒） -->
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/timeoutRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/selector_danmaku_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:gravity="center_vertical"
+                android:nextFocusUp="@id/fpsRow"
+                android:nextFocusDown="@id/followRow"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:maxLines="1"
+                    android:text="@string/danmaku_timeout_title"
+                    android:textColor="@color/white"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/timeoutValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="4dp"
+                    android:textColor="@color/white"
+                    android:textSize="13sp"
+                    tools:text="25 秒 ▼" />
+
+            </androidx.appcompat.widget.LinearLayoutCompat>
+
             <!-- 跟随倍速 -->
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/followRow"
@@ -383,7 +425,7 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:gravity="center_vertical"
-                android:nextFocusUp="@id/fpsRow"
+                android:nextFocusUp="@id/timeoutRow"
                 android:nextFocusDown="@id/autoRow"
                 android:orientation="horizontal"
                 android:paddingStart="12dp"
