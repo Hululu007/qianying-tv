@@ -858,4 +858,6 @@
     <string name="danmaku_api_test_auto_nodl">Auto collect: %1$d candidate(s), none loaded: %2$s</string>
     <string name="danmaku_timeout_title">Load timeout</string>
     <string name="danmaku_timeout_value">%1$ds ▼</string>
+    <string name="danmaku_api_test_timeout">Not finished: no response within 60s</string>
+    <string name="danmaku_api_test_auto_timeout">Auto collect: no response within 60s</string>
 </resources>

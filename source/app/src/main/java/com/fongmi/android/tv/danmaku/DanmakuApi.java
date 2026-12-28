@@ -199,6 +199,11 @@ public final class DanmakuApi {
      * @param deadlineMs 0 = 不限制；自动加载时由调用方传入同一总预算截止时刻（TASK-03）
      */
     public static List<Danmaku> search(String name, String episode, boolean force, long deadlineMs) throws IOException {
+        return search(name, episode, force, deadlineMs, false);
+    }
+
+    /** detect=true：「检测」用（60s 超时 + 检测 Call 集合，不走缓存）。 */
+    public static List<Danmaku> search(String name, String episode, boolean force, long deadlineMs, boolean detect) throws IOException {
         if (TextUtils.isEmpty(name)) return new ArrayList<>();
         // 集数备注不能整句当集数丢给接口：TV 首次 READY 时 history 往往还没到，episode 为空；
         // 手机 history 先到，episode 是「更新至12集」这类备注整句，接口按 episode 一筛就全没了
@@ -217,40 +222,42 @@ public final class DanmakuApi {
         }
         List<String> apis = collectApis();
         String cacheKey = name + "|" + ep + "|" + TextUtils.join(",", apis);
-        if (!force) {
+        if (!force && !detect) {
             CacheEntry<List<Danmaku>> cached = SEARCH_CACHE.get(cacheKey);
             if (cached != null && !cached.expired()) return new ArrayList<>(cached.value);
         }
         // 接口 × 片名变体 × 带不带集数 全部并发发出（2.2.0：grace 3s 后收尾，总预算受 deadlineMs 约束）
         List<String> keywords = nameVariants(name);
-        List<Danmaku> items = searchApisParallel(apis, keywords, ep, deadlineMs);
+        List<Danmaku> items = searchApisParallel(apis, keywords, ep, deadlineMs, detect);
         if (items.isEmpty() && DanmakuSetting.isAuto()) {
             for (String keyword : keywords) {
                 if (deadlineMs > 0 && System.currentTimeMillis() >= deadlineMs) break;
                 try {
-                    addAll(items, searchDandan(keyword, ep));
+                    addAll(items, searchDandan(keyword, ep, detect));
                 } catch (Exception ignored) {
                 }
                 if (!items.isEmpty()) break;
             }
         }
-        long ttl = items.isEmpty() ? CACHE_TTL_EMPTY : SEARCH_CACHE_TTL_OK;
-        SEARCH_CACHE.put(cacheKey, new CacheEntry<>(new ArrayList<>(items), System.currentTimeMillis() + ttl));
+        if (!detect) {
+            long ttl = items.isEmpty() ? CACHE_TTL_EMPTY : SEARCH_CACHE_TTL_OK;
+            SEARCH_CACHE.put(cacheKey, new CacheEntry<>(new ArrayList<>(items), System.currentTimeMillis() + ttl));
+        }
         return items;
     }
 
-    private static List<Danmaku> searchApisParallel(List<String> apis, List<String> keywords, String ep, long budgetDeadlineMs) {
+    private static List<Danmaku> searchApisParallel(List<String> apis, List<String> keywords, String ep, long budgetDeadlineMs, boolean detect) {
         if (apis.isEmpty() || keywords.isEmpty()) return new ArrayList<>();
         CompletionService<List<Danmaku>> completion = new ExecutorCompletionService<>(EXECUTOR);
         List<Future<List<Danmaku>>> futures = new ArrayList<>();
         for (String keyword : keywords) {
             for (String api : apis) {
-                futures.add(completion.submit(() -> searchGeneric(api, keyword, "", false)));
-                if (!ep.isEmpty()) futures.add(completion.submit(() -> searchGeneric(api, keyword, ep, false)));
+                futures.add(completion.submit(() -> searchGeneric(api, keyword, "", detect)));
+                if (!ep.isEmpty()) futures.add(completion.submit(() -> searchGeneric(api, keyword, ep, detect)));
             }
         }
         List<List<Danmaku>> groups = new ArrayList<>();
-        long deadline = System.currentTimeMillis() + timeoutMs(false);
+        long deadline = System.currentTimeMillis() + timeoutMs(detect);
         if (budgetDeadlineMs > 0) deadline = Math.min(deadline, budgetDeadlineMs);
         long graceEnd = 0;
         try {
@@ -601,7 +608,7 @@ public final class DanmakuApi {
      * 以前完全不看 episode → 长番/多季前 10 条几乎都是第一季前几集，目标集大概率不在其中。
      * 单部番剧候选上限 40 条；episode 为空时顺序与以前一致。
      */
-    private static List<Danmaku> searchDandan(String name, String episode) throws IOException {
+    private static List<Danmaku> searchDandan(String name, String episode, boolean detect) throws IOException {
         List<Danmaku> matched = new ArrayList<>();
         List<Danmaku> others = new ArrayList<>();
         long ts = System.currentTimeMillis() / 1000;
@@ -612,7 +619,7 @@ public final class DanmakuApi {
                 .header("X-AppId", id).header("X-Timestamp", String.valueOf(ts))
                 .header("X-Signature", sign(id, secret, path, ts)).get().build();
         String digits = episodeDigits(episode);
-        call(request, timeoutMs(false), false, response -> {
+        call(request, timeoutMs(detect), detect, response -> {
             if (!response.isSuccessful() || response.body() == null) return null;
             String text = response.body().string();
             try {

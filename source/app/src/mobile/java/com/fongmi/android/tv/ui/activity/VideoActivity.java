@@ -1287,6 +1287,11 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     private void initDanmaku() {
         mDanmakuView = mBinding.danmakuView;
         mDanmakuView.setVisibility(com.fongmi.android.tv.setting.DanmakuSetting.isEnabled() ? View.VISIBLE : View.GONE);
+        // 2.2.0（TASK-08）：每帧向播放器要进度，不依赖进度回调频率（回调 1 秒一次也不成批涌出）
+        mDanmakuView.setPositionProvider(() -> {
+            if (isFinishing() || isDestroyed() || service() == null) return -1L;
+            return danmakuPosition();
+        });
         mBinding.control.danmaku.setVisibility(View.VISIBLE);
         mBinding.control.danmaku.setOnClickListener(view -> onDanmakuMenu());
         mBinding.control.action.danmaku.setOnClickListener(view -> onDanmakuMenu());
@@ -1388,7 +1393,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     private void syncDanmakuPosition() {
         if (mDanmakuView == null || service() == null) return;
         mDanmakuView.setSpeedMultiplier(player().getSpeed());
-        mDanmakuView.sync(player().getPosition());
+        // 2.2.0（TASK-05）：顺带告知当前是否暂停 —— 暂停时弹幕冻结，恢复后整体顺延
+        mDanmakuView.sync(player().getPosition(), !isPlayerPlaying() && !isBuffering());
         mDanmakuView.setVisibility(com.fongmi.android.tv.setting.DanmakuSetting.isEnabled() ? View.VISIBLE : View.GONE);
     }
 
@@ -1440,6 +1446,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public void onDanmakuSettingChanged() {
+        // 2.2.0（TASK-06）：设置改动立即生效（字号/颜色/速度/透明度等不用退出重进）
+        if (mDanmakuView != null) mDanmakuView.refreshSettings();
         syncDanmakuEnabled();
     }
 

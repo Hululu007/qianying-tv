@@ -355,7 +355,11 @@ public final class DanmakuSettingDialog extends DialogFragment {
         binding.apiTest.setOnClickListener(view -> testApis());
     }
 
-    /** 检测：逐个试用户填写的搜索接口，再走一遍自动采集，结果写进 apiStatus。 */
+    /**
+     * 检测：并发试用户填写的搜索接口，再并行走一遍自动采集，结果写进 apiStatus。
+     * 2.2.0（TASK-09）：各接口并发执行（Future 按索引取、保留原始顺序）、总时限 60 秒（超时标「未完成」）、
+     * 关闭面板/重开时取消在途检测；文案与诊断项不变。
+     */
     private void testApis() {
         if (testing) return;
         testing = true;
@@ -367,6 +371,16 @@ public final class DanmakuSettingDialog extends DialogFragment {
         final String sampleName = last == null || last.trim().isEmpty() ? "庆余年" : last.trim();
         final String lastEp = DanmakuSetting.getLastEpisode();
         final String sampleEpisode = lastEp == null ? "" : lastEp.trim();
+        final long deadline = System.currentTimeMillis() + com.fongmi.android.tv.danmaku.DanmakuApi.DETECT_TIMEOUT_MS;
+        final List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            final DanmakuSetting.ApiItem item = list.get(i);
+            final String label = item.name == null || item.name.isEmpty() ? "接口 " + (i + 1) : item.name;
+            futures.add(com.fongmi.android.tv.danmaku.DanmakuApi.submit(() -> testOneApi(label, item.url, sampleName, sampleEpisode)));
+        }
+        final java.util.concurrent.Future<String> autoFuture = com.fongmi.android.tv.danmaku.DanmakuApi.submit(() -> testAuto(sampleName, sampleEpisode));
+        final String timeoutText = getString(R.string.danmaku_api_test_timeout);
+        final String autoTimeoutText = getString(R.string.danmaku_api_test_auto_timeout);
         new Thread(() -> {
             StringBuilder sb = new StringBuilder();
             try {
@@ -374,37 +388,11 @@ public final class DanmakuSettingDialog extends DialogFragment {
                 if (list.isEmpty()) {
                     sb.append(getString(R.string.danmaku_api_test_none));
                 } else {
-                    for (int i = 0; i < list.size(); i++) {
-                        DanmakuSetting.ApiItem item = list.get(i);
-                        String label = item.name == null || item.name.isEmpty() ? "接口 " + (i + 1) : item.name;
-                        try {
-                            List<com.fongmi.android.tv.bean.Danmaku> found = com.fongmi.android.tv.danmaku.DanmakuApi.searchApi(item.url, sampleName, sampleEpisode);
-                            if (found.isEmpty()) {
-                                sb.append(getString(R.string.danmaku_api_test_empty, label)).append('\n');
-                                continue;
-                            }
-                            // 2.1.8：和播放时同一套 pickAndLoad（并发试最多 10 个候选），并显示没下到时的原因
-                            com.fongmi.android.tv.danmaku.DanmakuApi.PickResult pick = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoadWithDetail(found);
-                            if (pick.items.isEmpty()) sb.append(getString(R.string.danmaku_api_test_nodl, label, found.size(), pick.error)).append('\n');
-                            else sb.append(getString(R.string.danmaku_api_test_ok, label, found.size(), pick.items.size())).append('\n');
-                        } catch (Exception e) {
-                            sb.append(getString(R.string.danmaku_api_test_fail, label, e.getMessage() == null ? e.toString() : e.getMessage())).append('\n');
-                        }
+                    for (java.util.concurrent.Future<String> future : futures) {
+                        sb.append(awaitFuture(future, deadline, timeoutText)).append('\n');
                     }
                 }
-                // 再走一遍自动采集（和播放时真正走的路径一样），看当前设置能不能搜到弹幕
-                try {
-                    List<com.fongmi.android.tv.bean.Danmaku> auto = com.fongmi.android.tv.danmaku.DanmakuApi.search(sampleName, sampleEpisode);
-                    if (auto.isEmpty()) {
-                        sb.append(getString(R.string.danmaku_api_test_auto_empty)).append('\n');
-                    } else {
-                        com.fongmi.android.tv.danmaku.DanmakuApi.PickResult pick = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoadWithDetail(auto);
-                        if (pick.items.isEmpty()) sb.append(getString(R.string.danmaku_api_test_auto_nodl, auto.size(), pick.error)).append('\n');
-                        else sb.append(getString(R.string.danmaku_api_test_auto, auto.size(), pick.items.size())).append('\n');
-                    }
-                } catch (Exception e) {
-                    sb.append(getString(R.string.danmaku_api_test_auto_fail, e.getMessage() == null ? e.toString() : e.getMessage())).append('\n');
-                }
+                sb.append(awaitFuture(autoFuture, deadline, autoTimeoutText));
             } catch (Exception e) {
                 sb.append(e.getMessage() == null ? e.toString() : e.getMessage());
             }
@@ -416,6 +404,53 @@ public final class DanmakuSettingDialog extends DialogFragment {
                 binding.apiStatus.setText(result);
             });
         }).start();
+    }
+
+    /** 等一个检测任务；到总时限还没回来就取消并返回「未完成」文案（TASK-09）。 */
+    private String awaitFuture(java.util.concurrent.Future<String> future, long deadline, String timeoutText) {
+        try {
+            long remain = deadline - System.currentTimeMillis();
+            if (remain <= 0) {
+                future.cancel(true);
+                return timeoutText;
+            }
+            return future.get(remain, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            future.cancel(true);
+            return timeoutText;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return timeoutText;
+        } catch (Exception e) {
+            return e.getMessage() == null ? e.toString() : e.getMessage();
+        }
+    }
+
+    /** 单个接口检测：searchApi（60s、检测 Call 集合）→ pickAndLoadWithDetail（并发试最多 10 个候选）。 */
+    private String testOneApi(String label, String url, String sampleName, String sampleEpisode) {
+        try {
+            List<com.fongmi.android.tv.bean.Danmaku> found = com.fongmi.android.tv.danmaku.DanmakuApi.searchApi(url, sampleName, sampleEpisode);
+            if (found.isEmpty()) return getString(R.string.danmaku_api_test_empty, label);
+            // 2.1.8：和播放时同一套 pickAndLoad（并发试最多 10 个候选），并显示没下到时的原因
+            com.fongmi.android.tv.danmaku.DanmakuApi.PickResult pick = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoadWithDetail(found, true, 0L, true);
+            if (pick.items.isEmpty()) return getString(R.string.danmaku_api_test_nodl, label, found.size(), pick.error);
+            return getString(R.string.danmaku_api_test_ok, label, found.size(), pick.items.size());
+        } catch (Exception e) {
+            return getString(R.string.danmaku_api_test_fail, label, e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
+    /** 自动采集检测（和播放时真正走的路径一样，强制联网、60s 超时）。 */
+    private String testAuto(String sampleName, String sampleEpisode) {
+        try {
+            List<com.fongmi.android.tv.bean.Danmaku> auto = com.fongmi.android.tv.danmaku.DanmakuApi.search(sampleName, sampleEpisode, true, 0L, true);
+            if (auto.isEmpty()) return getString(R.string.danmaku_api_test_auto_empty);
+            com.fongmi.android.tv.danmaku.DanmakuApi.PickResult pick = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoadWithDetail(auto, true, 0L, true);
+            if (pick.items.isEmpty()) return getString(R.string.danmaku_api_test_auto_nodl, auto.size(), pick.error);
+            return getString(R.string.danmaku_api_test_auto, auto.size(), pick.items.size());
+        } catch (Exception e) {
+            return getString(R.string.danmaku_api_test_auto_fail, e.getMessage() == null ? e.toString() : e.getMessage());
+        }
     }
 
     private void refreshApiList() {
@@ -481,6 +516,8 @@ public final class DanmakuSettingDialog extends DialogFragment {
     @Override
     public void onDestroyView() {
         DanmakuSetting.removeListener(apiListener);
+        // 2.2.0（TASK-09）：关闭面板时取消在途检测请求（只取消检测的 Call，不误伤播放加载）
+        com.fongmi.android.tv.danmaku.DanmakuApi.cancelDetection();
         binding = null;
         testing = false;
         super.onDestroyView();

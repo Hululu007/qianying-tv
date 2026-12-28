@@ -1790,6 +1790,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private void initDanmaku() {
         mDanmakuView = mBinding.danmakuView;
         mDanmakuView.setVisibility(com.fongmi.android.tv.setting.DanmakuSetting.isEnabled() ? View.VISIBLE : View.GONE);
+        // 2.2.0（TASK-08）：每帧向播放器要进度，不依赖进度回调频率
+        mDanmakuView.setPositionProvider(() -> {
+            if (isFinishing() || isDestroyed() || service() == null) return -1L;
+            return danmakuPosition();
+        });
     }
 
     private void onDanmakuMenu() {
@@ -1884,7 +1889,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private void syncDanmakuPosition() {
         if (mDanmakuView == null || service() == null) return;
         mDanmakuView.setSpeedMultiplier(player().getSpeed());
-        mDanmakuView.sync(player().getPosition());
+        // 2.2.0（TASK-05）：顺带告知当前是否暂停 —— 暂停时弹幕冻结，恢复后整体顺延
+        mDanmakuView.sync(player().getPosition(), !isPlayerPlaying() && !isBuffering());
         mDanmakuView.setVisibility(com.fongmi.android.tv.setting.DanmakuSetting.isEnabled() ? View.VISIBLE : View.GONE);
     }
 
@@ -1936,6 +1942,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onDanmakuSettingChanged() {
+        // 2.2.0（TASK-06）：设置改动立即生效
+        if (mDanmakuView != null) mDanmakuView.refreshSettings();
         if (mDanmakuView != null) mDanmakuView.setVisibility(com.fongmi.android.tv.setting.DanmakuSetting.isEnabled() ? View.VISIBLE : View.GONE);
     }
 

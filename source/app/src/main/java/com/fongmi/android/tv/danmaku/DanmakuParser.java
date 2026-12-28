@@ -135,9 +135,23 @@ public final class DanmakuParser {
                         }
                     }
                 }
-                double t = o.optDouble("time", o.optDouble("t", o.optDouble("progress", 0)));
-                // 弹弹Play v2 的 time 是秒；B 站接口 progress 是毫秒；这里按量级区分
-                long time = t > 100000 ? (long) t : (long) (t * 1000);
+                // 2.2.0（TASK-07）：按字段名显式判单位 —— progress / timeMs / offset_time 是毫秒；
+                // time / t（弹弹Play v2 / DPlayer）是秒；仅未知字段才按量级兜底
+                long time;
+                if (o.has("progress")) {
+                    time = (long) o.optDouble("progress", 0);
+                } else if (o.has("timeMs")) {
+                    time = (long) o.optDouble("timeMs", 0);
+                } else if (o.has("offset_time")) {
+                    time = (long) o.optDouble("offset_time", 0);
+                } else if (o.has("time")) {
+                    time = (long) (o.optDouble("time", 0) * 1000);
+                } else if (o.has("t")) {
+                    time = (long) (o.optDouble("t", 0) * 1000);
+                } else {
+                    double v = o.optDouble("start", 0);
+                    time = v > 100000 ? (long) v : (long) (v * 1000); // 未知字段：按量级兜底（>100s 视为毫秒）
+                }
                 int mode = o.optInt("mode", o.optInt("type", 1));
                 int color = parseColor(o.optString("color", o.optString("c", "16777215")));
                 float size = (float) o.optDouble("size", o.optDouble("fontsize", o.optDouble("s", 25)));
