@@ -1,5 +1,18 @@
 # 更新日志
 
+## 2.2.2（2026-12-29）
+
+**在线更新：下载线路改按实测吞吐选路 + 慢线自动换线 + 检查更新兜底（API 限流/打不开时走网页）+ 补上掉进默认客户端的 30s 超时**
+
+- 根因：`VersionUpdater.pickUrls()` 以前按 1 字节 Range 探活的「耗时」给线路排名，TTFB 快的镜像吞吐可能只有十几 KB/s（实测 ghproxy.net 12KB/s、gh-proxy.com 162KB/s、direct 530KB/s、ghproxy.io 617KB/s、ghfast 278KB/s），一旦选中慢镜像就慢到底且不换线；`MAX_ATTEMPTS=3` 还把 5 条候选砍剩 3 条。
+- 选路改为**实测下载速度**：每条候选（直连 + 4 个镜像）并发下 256KB（最多 3.5 秒，按收到首字节起算，扣掉握手/重定向）算吞吐，快的排前、测不到速度的排最后兜底。
+- **换线看门狗**：一条线路跑满 12 秒平均还不到 80KB/s、且还有没试过的候选 → 取消这条换下一条（每 5 秒检查一次，进度回调不来的完全卡死也能发现）；已试过所有候选则不再换，慢也下完。
+- 候选全部试完才报「下载失败」（不再只试 3 条）；每次开线路带 token，旧线路迟到的回调直接作废，不会乱跳下一个。
+- 自定义客户端（连接 15s / 读取 60s）改走 `Download.start(factory, callback)` 才真正生效（以前 `factory(client) + start(callback)` 用的是默认 `OkHttp.client()`，超时还是 30s）。
+- 镜像表：去掉早就打不开的 `mirror.ghproxy.com`，新增实测最快的 `ghproxy.io`（ghfast.top / gh-proxy.com / ghproxy.net 保留）。
+- **检查更新兜底**：GitHub API 匿名 60 次/小时，共享出口 IP 常被 403 限流 —— 现在遇到 403/404/422 立刻换路（不再空转重试）；API 打不开时走网页：`releases/latest` 的 302 → tag，再读 `releases/expanded_assets/<tag>` 拿附件名/大小/sha256（这两个页面 ghfast.top、ghproxy.net 也能代理）；最后才试 API 列表。
+- 三条路都没拿到数据时提示「检查更新失败：…」，不再误报「已是最新版本」；新增文案 `version_check_failed`（三语言）。
+
 ## 2.2.1（2026-12-28）
 
 **网页端「本地」上传修复：对话框不再压 history（手机浏览器上点「确定」会整页后退/重载、选好的文件丢失、页面掉回根目录）+ 网页静态资源不缓存**

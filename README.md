@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.2.1**（versionCode 2201）
+- 当前版本：**2.2.2**（versionCode 2202）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,22 +23,23 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.2.1/   2.2.1 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.2.2/   2.2.2 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.2.1 改了什么（当前版本）
+## 2.2.2 改了什么（当前版本）
 
-1. **网页端「本地」上传修复**：对话框不再往 `history` 压 `dialog` 状态、`closeDialog()` 不再 `history.back()` —— 手机浏览器上点「确定」会整页后退/重载、选好的文件丢失、页面掉回根目录，就是从这里来的。
-2. `setNavigation()` 的 pushState/replaceState 包 try/catch；整页重载后 URL 无 `path` 时用 `sessionStorage` 回退到上次的文件夹。
-3. 网页静态资源响应加 `Cache-Control: no-store`（App 升级后浏览器立刻用上新 HTML/JS）。
-4. 其余同 2.2.0（弹幕模块 TASK-01～19 + 选中文件快照 / 错误 toast / 失败任务续跑）。
+1. **在线更新下载选路改按实测吞吐**：每条候选线路（直连 + ghfast.top / gh-proxy.com / ghproxy.net / ghproxy.io）并发下 256KB 算速度、快的排前（以前按 1 字节探活耗时排名，会选中慢镜像）。
+2. **慢线自动换线**：跑满 12 秒平均 < 80KB/s 且还有备选 → 取消换下一条；候选全部试完才报失败。
+3. 自定义下载客户端（15s 连接 / 60s 读取）真正生效（改 `Download.start(factory, callback)`）；镜像表去掉失效的 mirror.ghproxy.com、新增 ghproxy.io。
+4. **检查更新兜底**：API 403 限流不再空转重试；API 打不开时走 `releases/latest`（302 → tag）+ `releases/expanded_assets/<tag>` 网页取附件列表（镜像可代理）；全失败提示「检查更新失败」而不是「已是最新版本」。
 
-详细说明见 `releases/v2.2.1/README.md`。
+详细说明见 `releases/v2.2.2/README.md`。
 
 ## 之前的版本
 
+- **2.2.1** — 网页端上传修复（对话框不再压 history，整页后退/重载不再吞掉上传）
 - **2.2.0** — 弹幕模块按执行文书三阶段优化（TASK-01～19）+ 网页端上传初修
 - **2.1.10** — 弹幕请求跟随 301/302、多接口候选交错合并、未找到只手动提示、文件名风格片名清洗
 - **2.1.9** — 弹幕搜索/下载超时统一 60s

@@ -1,5 +1,7 @@
 package com.fongmi.android.tv;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 
 import androidx.fragment.app.FragmentActivity;
@@ -21,11 +23,17 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import okhttp3.Call;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -48,15 +56,26 @@ public final class VersionUpdater {
     private static final String IGNORED_KEY = "version_ignored";
     /** 后台静默检测到的新版本号（有值就在设置页版本行显示红点）。 */
     private static final String LATEST_KEY = "version_latest";
-    /** GitHub 下载加速镜像前缀（拼在原地址前，取第一条可用的）。 */
+    /** GitHub 下载加速镜像前缀（拼在原地址前）；2.2.2 去掉早就打不开的 mirror.ghproxy.com。 */
     private static final String[] MIRRORS = {
             "https://ghfast.top/",
             "https://gh-proxy.com/",
             "https://ghproxy.net/",
-            "https://mirror.ghproxy.com/",
+            "https://ghproxy.io/",
+    };
+    /** 网页兜底用的地址前缀（Releases API 打不开/被限流时走 github.com 网页，镜像也能代理这两个页面）。 */
+    private static final String[] HTML_BASES = {
+            "https://github.com/",
+            "https://ghfast.top/https://github.com/",
+            "https://ghproxy.net/https://github.com/",
     };
     private static final int THREADS = 4;
-    private static final int MAX_ATTEMPTS = 3;
+    /** 2.2.2：测速探针最多读 256KB / 3.5 秒（比 1 字节 TTFB 探活更能代表真实速度）。 */
+    private static final int PROBE_BYTES = 256 * 1024;
+    private static final long PROBE_BUDGET_MS = 3500;
+    /** 2.2.2：换线看门狗 —— 跑满 12 秒平均速度还不到 80KB/s 就换下一条（还有备选线路时）。 */
+    private static final long SLOW_WINDOW_MS = 12000;
+    private static final long SLOW_SPEED_BYTES = 80 * 1024;
 
     private static final VersionUpdater INSTANCE = new VersionUpdater();
 
@@ -72,6 +91,11 @@ public final class VersionUpdater {
     private VersionUpdateDialog dialog;
     private int progress;
     private int attempt;
+    /** 2.2.2：每次开线路自增，旧线路的迟到回调靠它作废（换线/超时/新一轮下载混在一起时不乱）。 */
+    private volatile int attemptSeq;
+    private volatile long attemptStartedAt;
+    private volatile boolean switching;
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     private VersionUpdater() {
     }
@@ -110,34 +134,62 @@ public final class VersionUpdater {
                 });
             } catch (Exception e) {
                 checking = false;
-                App.post(() -> Notify.show(e.getMessage() == null ? e.toString() : e.getMessage()));
+                final String reason = e.getMessage() == null ? e.toString() : e.getMessage();
+                App.post(() -> Notify.show(ResUtil.getString(R.string.version_check_failed, reason)));
             }
         }).start();
     }
 
-    /** 拉 Releases（带重试），找比当前 versionName 新的最新一条（带本机对应 ABI 的 APK 附件）。 */
+    /**
+     * 拉 Releases 找比当前 versionName 新的最新一条（带本机对应 ABI 的 APK 附件）。
+     * 2.2.2：① 先打 GitHub API 的 latest（匿名只有 60 次/小时，共享出口 IP 常被 403 限流 → 403 不再空转重试）；
+     * ② API 打不开就走网页兜底：releases/latest 的 302 Location 给出最新 tag，再读 releases/expanded_assets/<tag>
+     * 拿到附件名 / 大小 / sha256（这两个页面镜像也代理，直连不通时可经 ghfast.top、ghproxy.net 取）；
+     * ③ 最后才试 API 列表；三条路都没拿到数据就抛异常（上层提示「检查更新失败」），不再误报「已是最新版本」。
+     */
     private JSONObject findNewerRelease() throws Exception {
-        JSONObject latest = null;
-        for (int i = 0; i < 3 && latest == null; i++) {
+        String current = BuildConfig.VERSION_NAME;
+        boolean reached = false;
+        // ① API latest
+        for (int i = 0; i < 2; i++) {
             try {
                 String text = apiText(API_LATEST);
-                if (!TextUtils.isEmpty(text) && text.trim().startsWith("{")) latest = new JSONObject(text);
-            } catch (Exception ignored) {
-            }
-        }
-        JSONArray array = new JSONArray();
-        if (latest != null) {
-            array.put(latest);
-        } else {
-            for (int i = 0; i < 3 && array.length() == 0; i++) {
-                try {
-                    String listText = apiText(API_LIST);
-                    if (!TextUtils.isEmpty(listText) && listText.trim().startsWith("[")) array = new JSONArray(listText);
-                } catch (Exception ignored) {
+                if (!TextUtils.isEmpty(text) && text.trim().startsWith("{")) {
+                    reached = true;
+                    JSONObject latest = new JSONObject(text);
+                    JSONObject picked = pickNewer(new JSONArray().put(latest), current);
+                    if (picked != null) return picked;
+                    // latest 就是当前版本（或更旧）→ 已是最新版本，不用再问别人
+                    if (!isNewer(latest.optString("tag_name", ""), current)) return null;
+                    // latest 更新但附件里没有本机 ABI 的 APK → 继续从网页/列表里找
+                    break;
                 }
+            } catch (Exception e) {
+                if (isRateLimited(e)) break;
             }
         }
-        String current = BuildConfig.VERSION_NAME;
+        // ② 网页兜底
+        JSONObject html = releaseFromHtml();
+        if (html != null) {
+            reached = true;
+            JSONObject picked = pickNewer(new JSONArray().put(html), current);
+            if (picked != null) return picked;
+            if (!isNewer(html.optString("tag_name", ""), current)) return null;
+        }
+        // ③ API 列表
+        for (int i = 0; i < 2; i++) {
+            try {
+                String listText = apiText(API_LIST);
+                if (!TextUtils.isEmpty(listText) && listText.trim().startsWith("[")) return pickNewer(new JSONArray(listText), current);
+            } catch (Exception e) {
+                if (isRateLimited(e)) break;
+            }
+        }
+        if (reached) return null;
+        throw new java.io.IOException("连不上 GitHub");
+    }
+
+    private JSONObject pickNewer(JSONArray array, String current) {
         JSONObject best = null;
         for (int i = 0; i < array.length(); i++) {
             JSONObject rel = array.optJSONObject(i);
@@ -151,10 +203,87 @@ public final class VersionUpdater {
         return best;
     }
 
+    /** 403 匿名限流 / 404 / 422：重试也没用，直接换下一条路。 */
+    private boolean isRateLimited(Exception e) {
+        String msg = String.valueOf(e.getMessage());
+        return msg.contains("403") || msg.contains("404") || msg.contains("422");
+    }
+
+    /** 网页兜底：从 releases/latest 的 302 拿 tag，再读 expanded_assets 片段（附件名 / 大小 / sha256 都在里面）。 */
+    private JSONObject releaseFromHtml() {
+        for (String base : HTML_BASES) {
+            String tag = latestTagFromHtml(base);
+            if (TextUtils.isEmpty(tag)) continue;
+            JSONArray assets = assetsFromHtml(base, tag);
+            if (assets.length() == 0) continue;
+            try {
+                JSONObject rel = new JSONObject();
+                rel.put("tag_name", tag);
+                rel.put("assets", assets);
+                return rel;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    private String latestTagFromHtml(String base) {
+        try {
+            Request request = new Request.Builder().url(base + REPO + "/releases/latest").header("User-Agent", "QianyingTV").build();
+            // noRedirect：要的就是 302 的 Location（.../releases/tag/vX.Y.Z）
+            try (Response response = OkHttp.noRedirect(10000).newCall(request).execute()) {
+                String location = response.header("Location", "");
+                Matcher matcher = Pattern.compile("releases/tag/([^/?#]+)").matcher(location);
+                if (matcher.find()) return matcher.group(1);
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    private JSONArray assetsFromHtml(String base, String tag) {
+        JSONArray assets = new JSONArray();
+        try {
+            Request request = new Request.Builder().url(base + REPO + "/releases/expanded_assets/" + tag).header("User-Agent", "QianyingTV").build();
+            OkHttpClient client = OkHttp.client().newBuilder()
+                    .connectTimeout(8, TimeUnit.SECONDS)
+                    .readTimeout(12, TimeUnit.SECONDS)
+                    .build();
+            try (Response response = client.newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) return assets;
+                String html = response.body().string();
+                Set<String> seen = new HashSet<>();
+                // 每个附件在独立的 <li> 里：href、sha256、大小都在同一块里，按块解析不会串到下一个附件
+                for (String chunk : html.split("<li")) {
+                    Matcher matcher = Pattern.compile("href=\"([^\"]*?/releases/download/[^/\"]+/([^/\"]+))\"").matcher(chunk);
+                    if (!matcher.find()) continue;
+                    String path = matcher.group(1), name = matcher.group(2);
+                    if (!seen.add(name)) continue;
+                    JSONObject asset = new JSONObject();
+                    asset.put("name", name);
+                    asset.put("state", "uploaded");
+                    asset.put("browser_download_url", "https://github.com" + path);
+                    Matcher digest = Pattern.compile("sha256:([0-9a-f]{64})").matcher(chunk);
+                    if (digest.find()) asset.put("digest", "sha256:" + digest.group(1));
+                    Matcher size = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(KB|MB|GB)").matcher(chunk);
+                    if (size.find()) {
+                        double value = Double.parseDouble(size.group(1));
+                        String unit = size.group(2);
+                        long bytes = (long) (value * ("GB".equals(unit) ? 1024L * 1024 * 1024 : "MB".equals(unit) ? 1024L * 1024 : 1024L));
+                        asset.put("size", bytes);
+                    }
+                    assets.put(asset);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return assets;
+    }
+
     private String apiText(String url) throws Exception {
         OkHttpClient client = OkHttp.client().newBuilder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(12, TimeUnit.SECONDS)
                 .build();
         Request request = new Request.Builder().url(url)
                 .header("Accept", "application/vnd.github+json")
@@ -349,52 +478,72 @@ public final class VersionUpdater {
         }).start();
     }
 
-    /** 直连 + 镜像并发探活，按响应时间排序；直连可用就排前面。 */
+    /**
+     * 2.2.2：按「实测下载速度」给线路排名（直连 + 各镜像），不再按 1 字节探活的耗时排名 ——
+     * TTFB 快的镜像吞吐可能很惨（实测 ghproxy.net 12KB/s、gh-proxy.com 162KB/s、直连 530KB/s），
+     * 以前一旦按 TTFB 选中慢镜像就会慢到底。
+     */
     private List<String> pickUrls() {
         List<String> candidates = new ArrayList<>();
         candidates.add(downloadUrl);
         for (String mirror : MIRRORS) candidates.add(mirror + downloadUrl);
-        List<String> alive = Collections.synchronizedList(new ArrayList<>());
-        List<Thread> probes = new ArrayList<>();
+        Map<String, Long> speeds = new ConcurrentHashMap<>();
         OkHttpClient probeClient = OkHttp.client().newBuilder()
                 .connectTimeout(5, TimeUnit.SECONDS)
-                .readTimeout(6, TimeUnit.SECONDS)
+                .readTimeout(5, TimeUnit.SECONDS)
                 .build();
+        List<Thread> probes = new ArrayList<>();
         for (String url : candidates) {
             Thread thread = new Thread(() -> {
-                long start = System.nanoTime();
-                Request request = new Request.Builder().url(url).header("Range", "bytes=0-0").header("User-Agent", "QianyingTV").build();
-                try (Response response = probeClient.newCall(request).execute()) {
-                    if (response.isSuccessful() || response.code() == 206) {
-                        // 用耗时排序：越小越靠前（把耗时写进字符串前缀，后续再剥掉）
-                        alive.add(String.format("%06d|%s", (System.nanoTime() - start) / 1_000_000L, url));
-                    }
-                } catch (Exception ignored) {
-                }
+                long speed = measureSpeed(probeClient, url);
+                if (speed > 0) speeds.put(url, speed);
             });
             probes.add(thread);
             thread.start();
         }
         for (Thread thread : probes) {
             try {
-                thread.join(7000);
+                thread.join(8000);
             } catch (InterruptedException ignored) {
             }
         }
-        List<String> sorted = new ArrayList<>(alive);
-        Collections.sort(sorted);
-        List<String> out = new ArrayList<>();
-        for (String item : sorted) {
-            int idx = item.indexOf('|');
-            if (idx > 0) out.add(item.substring(idx + 1));
+        List<String> sorted = new ArrayList<>(speeds.keySet());
+        sorted.sort((a, b) -> Long.compare(speeds.get(b), speeds.get(a)));
+        // 没量出速度的（探活失败 / 超时）排最后当兜底：前面全不行时才轮到
+        for (String url : candidates) if (!sorted.contains(url)) sorted.add(url);
+        return sorted;
+    }
+
+    /** 真实下一小段（最多 256KB、最多 3.5 秒）算吞吐（字节/秒）；从收到第一个字节开始计时，扣掉握手/重定向。 */
+    private long measureSpeed(OkHttpClient client, String url) {
+        Call call = client.newCall(new Request.Builder().url(url)
+                .header("Range", "bytes=0-" + (PROBE_BYTES - 1))
+                .header("User-Agent", "QianyingTV").build());
+        long start = System.nanoTime(), first = 0;
+        try (Response response = call.execute()) {
+            if (!response.isSuccessful() || response.body() == null) return 0;
+            byte[] buffer = new byte[8192];
+            long bytes = 0;
+            try (InputStream input = response.body().byteStream()) {
+                while (bytes < PROBE_BYTES) {
+                    int read = input.read(buffer);
+                    if (read == -1) break;
+                    if (first == 0) first = System.nanoTime();
+                    bytes += read;
+                    if ((System.nanoTime() - start) / 1_000_000L >= PROBE_BUDGET_MS) break;
+                }
+            }
+            if (first == 0 || bytes == 0) return 0;
+            long ms = Math.max(1, (System.nanoTime() - first) / 1_000_000L);
+            return bytes * 1000L / ms;
+        } catch (Exception e) {
+            return 0;
         }
-        // 一个都没探到（比如被中间网络拦了 HEAD）就把直连放第一、镜像兜底
-        if (out.isEmpty()) out.addAll(candidates);
-        return out;
     }
 
     private void startAttempt(List<String> urls) {
-        if (attempt >= Math.min(MAX_ATTEMPTS, urls.size())) {
+        if (!downloading) return;
+        if (attempt >= urls.size()) {
             downloading = false;
             App.post(() -> {
                 if (dialog != null) dialog.setFailed(ResUtil.getString(R.string.version_download_failed, "all mirrors failed"));
@@ -404,6 +553,8 @@ public final class VersionUpdater {
         }
         String url = urls.get(attempt);
         attempt++;
+        final int token = ++attemptSeq;
+        attemptStartedAt = System.currentTimeMillis();
         if (target.isFile() && downloadSize > 0 && target.length() != downloadSize) {
             // 断点文件长度不对就清掉重来（Download 自己也有 .part 续传）
             //noinspection ResultOfMethodCallIgnored
@@ -414,31 +565,45 @@ public final class VersionUpdater {
                 .readTimeout(60, TimeUnit.SECONDS)
                 .writeTimeout(60, TimeUnit.SECONDS)
                 .build();
-        download = Download.create(url, target);
-        if (downloadSize > 0) download.size(downloadSize);
-        download.factory(client);
-        download.threads(THREADS);
-        download.start(new Download.Callback() {
+        Download current = Download.create(url, target);
+        if (downloadSize > 0) current.size(downloadSize);
+        current.threads(THREADS);
+        download = current;
+        // 2.2.2：自定义客户端（15s 连接 / 60s 读取）只有 start(factory, callback) 这条路径才生效
+        // （以前 factory(client) + start(callback) 走的是默认 OkHttp.client()，超时还是 30s）
+        current.start(client, new Download.Callback() {
             @Override
             public void progress(int p) {
+                if (token != attemptSeq) return;
                 progress = p;
                 App.post(() -> {
-                    if (dialog != null) dialog.setProgress(p);
+                    if (dialog != null && token == attemptSeq) dialog.setProgress(p);
                 });
             }
 
             @Override
+            public void progress(long total, long downloaded, long speed) {
+                if (token != attemptSeq) return;
+                watchSpeed(token, urls, downloaded);
+            }
+
+            @Override
             public void success(File file) {
+                if (token != attemptSeq) return;
                 if (downloadSize > 0 && file.length() != downloadSize) {
                     //noinspection ResultOfMethodCallIgnored
                     file.delete();
-                    App.post(() -> startAttempt(urls));
+                    App.post(() -> {
+                        if (token == attemptSeq) startAttempt(urls);
+                    });
                     return;
                 }
                 if (!verify(file)) {
                     //noinspection ResultOfMethodCallIgnored
                     file.delete();
-                    App.post(() -> startAttempt(urls));
+                    App.post(() -> {
+                        if (token == attemptSeq) startAttempt(urls);
+                    });
                     return;
                 }
                 App.post(() -> onDownloaded(file));
@@ -446,8 +611,40 @@ public final class VersionUpdater {
 
             @Override
             public void error(String msg) {
-                App.post(() -> startAttempt(urls));
+                App.post(() -> {
+                    if (token == attemptSeq) startAttempt(urls);
+                });
             }
+        });
+        scheduleWatch(token, urls);
+    }
+
+    /** 2.2.2 看门狗：每 5 秒查一次（进度回调只在有数据时来，整个卡住时靠这个兜底）——
+     * 跑满 12 秒平均速度还不到 80KB/s 且还有备选线路，就取消这条、换下一条。 */
+    private void scheduleWatch(int token, List<String> urls) {
+        handler.postDelayed(() -> {
+            if (token != attemptSeq || !downloading) return;
+            // 总大小未知（网页兜底没拿到 size 时）就不按百分比估字节，交给 progress(long…) 的真字节数判断
+            if (downloadSize > 0) watchSpeed(token, urls, downloadSize * progress / 100);
+            if (token == attemptSeq) scheduleWatch(token, urls);
+        }, 5000);
+    }
+
+    private void watchSpeed(int token, List<String> urls, long downloaded) {
+        if (token != attemptSeq || switching || !downloading) return;
+        if (attempt >= urls.size()) return;                    // 没有备选线路了，慢也只能下完
+        long elapsed = System.currentTimeMillis() - attemptStartedAt;
+        if (elapsed < SLOW_WINDOW_MS) return;                 // 起步 12 秒（握手/首包）不判
+        long avg = downloaded / Math.max(1, elapsed / 1000);
+        if (avg >= SLOW_SPEED_BYTES) return;
+        switching = true;
+        attemptSeq++;                                         // 让这条线路的迟到回调全部作废
+        Download old = download;
+        download = null;
+        if (old != null) old.cancel();
+        App.post(() -> {
+            switching = false;
+            if (downloading) startAttempt(urls);
         });
     }
 

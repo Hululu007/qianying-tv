@@ -823,4 +823,5 @@
     <string name="danmaku_timeout_value">%1$d 秒 ▼</string>
     <string name="danmaku_api_test_timeout">未完成：60 秒內沒回應</string>
     <string name="danmaku_api_test_auto_timeout">自動採集：60 秒內沒回應</string>
+    <string name="version_check_failed">檢查更新失敗：%s</string>
 </resources>
