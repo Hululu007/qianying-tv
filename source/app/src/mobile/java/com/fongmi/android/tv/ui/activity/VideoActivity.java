@@ -1424,11 +1424,21 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     @Override
-    public void onDanmakuPicked(com.fongmi.android.tv.bean.Danmaku item) {
+    public void onDanmakuPicked(java.util.List<com.fongmi.android.tv.bean.Danmaku> candidates) {
         Notify.show(R.string.danmaku_loading);
         new Thread(() -> {
             try {
-                java.util.List<com.fongmi.android.tv.danmaku.DanmakuItem> items = com.fongmi.android.tv.danmaku.DanmakuApi.load(item.getUrl());
+                // 2.2.0（TASK-15）：从选中项起逐个尝试候选（失败回退下一条），复用 pickAndLoad
+                com.fongmi.android.tv.danmaku.DanmakuApi.PickResult pick = com.fongmi.android.tv.danmaku.DanmakuApi.pickAndLoadWithDetail(candidates);
+                if (pick.items.isEmpty()) {
+                    final String error = pick.error == null || pick.error.isEmpty() ? "未下到弹幕" : pick.error;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        Notify.show(error);
+                    });
+                    return;
+                }
+                final java.util.List<com.fongmi.android.tv.danmaku.DanmakuItem> items = pick.items;
                 runOnUiThread(() -> {
                     if (!canApplyDanmaku()) return;
                     mDanmakuView.setItems(items);

@@ -39,6 +39,11 @@ public class DanmakuAdapter extends RecyclerView.Adapter<DanmakuAdapter.ViewHold
         notifyItemRangeInserted(start, items.size());
     }
 
+    /** 2.2.0（TASK-15）：当前候选列表快照（手动点选后要从选中项起依次试候选）。 */
+    public List<Danmaku> snapshot() {
+        return new ArrayList<>(mItems);
+    }
+
     public int getSelected() {
         for (int i = 0; i < mItems.size(); i++) if (mItems.get(i).isSelected()) return i;
         return 0;

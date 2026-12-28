@@ -25,7 +25,8 @@ import java.util.zip.GZIPInputStream;
  */
 public final class DanmakuParser {
 
-    private static final Pattern XML_D = Pattern.compile("<d\\s+p=\"([^\"]+)\">(.*?)</d>", Pattern.DOTALL);
+    /** 2.2.0（TASK-19）：p 属性允许单/双引号两种写法。 */
+    private static final Pattern XML_D = Pattern.compile("<d\\s+p=(?:\"([^\"]+)\"|'([^']+)')>(.*?)</d>", Pattern.DOTALL);
     private static final Pattern TXT_LINE = Pattern.compile("^\\[([^\\]]+)\\]\\s*(.+)$");
 
     private DanmakuParser() {
@@ -40,7 +41,18 @@ public final class DanmakuParser {
         else if (text.contains("<d p=")) items = parseXml(text);
         else items = parseText(text);
         Collections.sort(items);
-        return items;
+        return dedupe(items);
+    }
+
+    /** 2.2.0（TASK-19）：按 (time, text) 去重（同一时间同一文本只留一条）。 */
+    private static List<DanmakuItem> dedupe(List<DanmakuItem> list) {
+        if (list.size() < 2) return list;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        List<DanmakuItem> result = new ArrayList<>();
+        for (DanmakuItem item : list) {
+            if (seen.add(item.time + "|" + item.text)) result.add(item);
+        }
+        return result;
     }
 
     /**
@@ -60,7 +72,7 @@ public final class DanmakuParser {
         List<DanmakuItem> items = parseSeg(raw);
         if (!items.isEmpty()) {
             Collections.sort(items);
-            return items;
+            return dedupe(items);
         }
         return parse(new String(raw, StandardCharsets.UTF_8));
     }
@@ -70,14 +82,15 @@ public final class DanmakuParser {
         List<DanmakuItem> items = new ArrayList<>();
         Matcher m = XML_D.matcher(content);
         while (m.find()) {
-            String[] params = m.group(1).split(",");
+            String p = m.group(1) != null ? m.group(1) : m.group(2);
+            String[] params = p.split(",");
             if (params.length < 4) continue;
             try {
                 long time = (long) (Double.parseDouble(params[0]) * 1000);
                 int mode = (int) Double.parseDouble(params[1]);
                 float size = Float.parseFloat(params[2]);
                 int color = parseColor(params[3].trim());
-                String text = unescape(m.group(2));
+                String text = unescape(m.group(3));
                 if (!text.isEmpty()) items.add(new DanmakuItem(time, text, mode, color, size));
             } catch (Exception ignored) {
             }
@@ -326,7 +339,10 @@ public final class DanmakuParser {
         }
     }
 
+    /** 2.2.0（TASK-19）：补全 &#x27;/&apos;/&#34; 等实体。 */
     private static String unescape(String s) {
-        return s.replace("&amp;", "&").replace("&quot;", "\"").replace("&gt;", ">").replace("&lt;", "<").replace("&#39;", "'");
+        return s.replace("&amp;", "&").replace("&quot;", "\"").replace("&gt;", ">").replace("&lt;", "<")
+                .replace("&#39;", "'").replace("&#x27;", "'").replace("&apos;", "'")
+                .replace("&#34;", "\"").replace("&#x3C;", "<").replace("&#x3E;", ">").replace("&#xD;", " ");
     }
 }

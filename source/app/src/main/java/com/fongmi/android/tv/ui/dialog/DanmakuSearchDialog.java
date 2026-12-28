@@ -30,7 +30,8 @@ public class DanmakuSearchDialog extends DialogFragment implements DanmakuAdapte
 
     public interface Listener {
 
-        void onDanmakuPicked(Danmaku item);
+        /** 2.2.0（TASK-15）：传「从选中项到末尾」的候选列表，调用方逐个尝试、失败回退下一条。 */
+        void onDanmakuPicked(List<Danmaku> candidates);
     }
 
     private DialogDanmakuSearchBinding binding;
@@ -120,7 +121,13 @@ public class DanmakuSearchDialog extends DialogFragment implements DanmakuAdapte
 
     @Override
     public void onItemClick(Danmaku item) {
-        if (listener != null) listener.onDanmakuPicked(item);
+        if (listener != null) {
+            // 2.2.0（TASK-15）：从选中项起把剩余候选一起交过去，第一条失败会自动试下一条
+            List<Danmaku> all = adapter.snapshot();
+            int index = all.indexOf(item);
+            if (index < 0) index = 0;
+            listener.onDanmakuPicked(new java.util.ArrayList<>(all.subList(index, all.size())));
+        }
         dismiss();
     }
 
