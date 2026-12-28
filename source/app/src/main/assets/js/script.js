@@ -21,7 +21,6 @@ let pendingDelFolder = null;
 let warnToastTimer = null;
 let danmakuMode = 1;
 let danmakuSize = 25;
-let dialogClosing = false;
 let currentDialog = null;
 let dialogOpener = null;
 let activePanel = 1;
@@ -132,15 +131,14 @@ function openDialog(id) {
     dialogOpener = document.activeElement;
     currentDialog = document.getElementById(id);
     $('#' + id).show();
-    history.pushState({...history.state, dialog: id}, '');
+    // 2.2.1：对话框不再压 history 条目 —— closeDialog 里的 history.back() 在部分手机浏览器上
+    // 会变成整页后退/重新加载（选好的文件随之丢失，页面掉回根目录「没有任何反应」）。
     const initial = currentDialog.querySelector('input:not([disabled]):not([hidden]), .md-dialog-list-item.active') || currentDialog.querySelector('button:not([disabled]):not([hidden])');
     initial.focus();
 }
 
 function closeDialog(id) {
-    dialogClosing = true;
     hideDialog(id);
-    history.back();
 }
 
 function hideDialog(id) {
@@ -397,7 +395,6 @@ function replaceDialog(id) {
     $('#' + currentDialog.id).hide();
     currentDialog = document.getElementById(id);
     $('#' + id).show();
-    history.replaceState({...history.state, dialog: id}, '');
     currentDialog.querySelector('input:not([disabled]):not([hidden]), button:not([disabled]):not([hidden])').focus();
 }
 
@@ -536,6 +533,10 @@ function listFile(path, addHistory = false) {
             fileBatchMessage = '';
         }
         currentRoot = path;
+        try {
+            sessionStorage.setItem('tv.files.path', path);
+        } catch (e) {
+        }
         renderBreadcrumbs();
         renderFiles(files);
         if (activePanel === 5) updateNavigation(!addHistory);
@@ -681,7 +682,13 @@ function showMedia(type, navigate = true) {
 
 function setNavigation(tab, path, replace) {
     document.title = t(WEB_TABS[tab].title) + ' · ' + t('title');
-    if (replace || history.state?.tab !== tab || history.state?.path !== path) history[replace ? 'replaceState' : 'pushState']({tab, path}, '', webPageUrl(tab, path));
+    // 2.2.1：history 调用包 try/catch —— pushState 被浏览器限流/禁用时也别让整段流程抛错
+    if (replace || history.state?.tab !== tab || history.state?.path !== path) {
+        try {
+            history[replace ? 'replaceState' : 'pushState']({tab, path}, '', webPageUrl(tab, path));
+        } catch (e) {
+        }
+    }
     const params = new URLSearchParams({from: tab});
     if (tab === 'files' && path) params.set('path', path);
     document.getElementById('remote_open').href = 'remote.html?' + params;
@@ -692,23 +699,30 @@ function updateNavigation(replace = false) {
     setNavigation(tab, activePanel === 5 ? currentRoot : '', replace);
 }
 
-function restoreNavigation() {
+function restoreNavigation(initial = false) {
     const route = webRoute(window.location.search);
     showInput(route.panel === 1 ? route.tab : activeInput, false);
     showMedia(route.panel === 3 ? route.tab : activeMedia, false);
     showPanel(route.panel, false);
-    const path = route.panel === 5 ? fileBusy ? currentRoot : route.path : '';
+    let path = '';
+    if (route.panel === 5) {
+        path = fileBusy ? currentRoot : route.path;
+        // 2.2.1：整页重载后 URL 里没有 path 时，回到本标签页上次查看的文件夹（刷新不再掉回根目录）
+        if (initial && !path) {
+            try {
+                path = sessionStorage.getItem('tv.files.path') || '';
+            } catch (e) {
+                path = '';
+            }
+        }
+    }
     setNavigation(route.tab, path, true);
     if (route.panel === 5 && (currentRoot !== path || document.getElementById('file_list').innerHTML === '')) listFile(path);
 }
 
-restoreNavigation();
+restoreNavigation(true);
 
 window.addEventListener('popstate', function () {
-    if (dialogClosing) {
-        dialogClosing = false;
-        return;
-    }
     if (currentDialog) hideDialog(currentDialog.id);
     restoreNavigation();
 });

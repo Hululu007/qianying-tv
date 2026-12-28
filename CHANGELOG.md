@@ -1,5 +1,15 @@
 # 更新日志
 
+## 2.2.1（2026-12-28）
+
+**网页端「本地」上传修复：对话框不再压 history（手机浏览器上点「确定」会整页后退/重载、选好的文件丢失、页面掉回根目录）+ 网页静态资源不缓存**
+
+- 2.2.0 的手机录屏确认：点「确定」后页面整页加载回本地-根目录，选中的文件随重载丢失，表现就是「上传没反应」。根因是对话框的 `closeDialog()` 调 `history.back()` 关窗——在部分手机浏览器上它会变成真实的整页后退/重新加载。
+- `openDialog()` / `replaceDialog()` 不再把 `dialog` 写进 `history.pushState/replaceState`；`closeDialog()` 只 `hideDialog()`、不再 `history.back()`；移除 `dialogClosing` 机制。返回键仍由 `popstate` 的 `hideDialog + restoreNavigation` 处理。
+- `setNavigation()` 的 pushState/replaceState 包 `try/catch`（浏览器限流/禁用 history API 时不抛错，不影响上传流程）。
+- 整页重载后 URL 没带 `path` 时，用 `sessionStorage` 里上次查看的文件夹回退（刷新不再掉回根目录）。
+- `Nano.getAssets()` 的静态资源响应加 `Cache-Control: no-store`：App 升级后手机浏览器立刻用上新的 HTML/JS，不再被旧缓存卡住「改了没生效」。
+
 ## 2.2.0（2026-12-28）
 
 **弹幕模块按执行文书全面优化（19 项：换集重载 / 缓存取消 / 分层超时 / 渲染 / 检测 / 清理）+ 网页端上传修复**

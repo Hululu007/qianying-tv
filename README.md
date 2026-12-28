@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.2.0**（versionCode 2200）
+- 当前版本：**2.2.1**（versionCode 2201）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,27 +23,23 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.2.0/   2.2.0 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.2.1/   2.2.1 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.2.0 改了什么（当前版本）
+## 2.2.1 改了什么（当前版本）
 
-1. **TV 端换集自动重载弹幕**（去重键 `vodId|集名`、集数取真实集名、失败分支对齐手机端）。
-2. **缓存 + 取消 + OkHttpClient 复用**：搜索/内容两级 `LruCache`（30 分钟 / 2 小时），`cancelAll()` 切集/换线路/退出时取消在途请求，手动重新加载 `force` 绕过缓存。
-3. **分层超时**：默认 25 秒（设置面板「加载超时」可调 15/25/40/60 秒）、首包后只等 3 秒、搜索+下载共享 45 秒总预算、「检测」60 秒。
-4. **弹弹Play 兜底按集号排序**（第N集排前，单部最多 40 条）。
-5. **弹幕渲染**：暂停冻结、固定弹幕静态轨道（顶/底各 4 条）、设置缓存 + 字号按 `size/25` 缩放、`PositionProvider` 每帧同步进度、渐变 Shader 缓存、高密弹幕动态预算 + 过期丢弃。
-6. **解析**：时间单位按字段判定、响应体 ≤ 8 MB、`Referer` 只给 bilibili、XML 单双引号 + 实体 + `(time,text)` 去重。
-7. **「检测」并发化**（60 秒总时限、关面板取消）、手动点选候选逐条兜底、弹弹Play 新签名、失败原因汇总。
-8. **网页端上传修复**：选中文件快照（手机浏览器清空 `input.files` 时不再静默）、错误 toast、失败任务自动续跑。
-9. SDK 口径不变：compileSdk 37 / targetSdk 36 / buildTools 37.0.0。版本号 2.2.0（versionCode 2200）。
+1. **网页端「本地」上传修复**：对话框不再往 `history` 压 `dialog` 状态、`closeDialog()` 不再 `history.back()` —— 手机浏览器上点「确定」会整页后退/重载、选好的文件丢失、页面掉回根目录，就是从这里来的。
+2. `setNavigation()` 的 pushState/replaceState 包 try/catch；整页重载后 URL 无 `path` 时用 `sessionStorage` 回退到上次的文件夹。
+3. 网页静态资源响应加 `Cache-Control: no-store`（App 升级后浏览器立刻用上新 HTML/JS）。
+4. 其余同 2.2.0（弹幕模块 TASK-01～19 + 选中文件快照 / 错误 toast / 失败任务续跑）。
 
-详细说明见 `releases/v2.2.0/README.md`。
+详细说明见 `releases/v2.2.1/README.md`。
 
 ## 之前的版本
 
+- **2.2.0** — 弹幕模块按执行文书三阶段优化（TASK-01～19）+ 网页端上传初修
 - **2.1.10** — 弹幕请求跟随 301/302、多接口候选交错合并、未找到只手动提示、文件名风格片名清洗
 - **2.1.9** — 弹幕搜索/下载超时统一 60s
 - **2.1.8** — 弹幕「检测」更清楚 + 老版 danmu_api 兼容（search/episodes 回退）

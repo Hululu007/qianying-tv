@@ -156,7 +156,10 @@ public class Nano extends NanoHTTPD {
         try {
             if (path.isEmpty()) path = INDEX;
             InputStream is = Asset.open(path);
-            return newFixedLengthResponse(Response.Status.OK, getMimeTypeForFile(path), is, -1);
+            Response response = newFixedLengthResponse(Response.Status.OK, getMimeTypeForFile(path), is, -1);
+            // 2.2.1：网页端静态资源不缓存 —— App 升级后手机浏览器立刻用上新的 HTML/JS（旧 JS 被缓存住会出现「改了没生效」）
+            response.addHeader("Cache-Control", "no-store");
+            return response;
         } catch (Exception e) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_HTML, null, 0);
         }
