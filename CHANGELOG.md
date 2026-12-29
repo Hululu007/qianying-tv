@@ -1,5 +1,15 @@
 # 更新日志
 
+## 2.2.3（2026-12-29）
+
+**TV 设置页遥控焦点链修正：「播放设置」按 ↓ 不再跳过 PY 资源管理 / 桌面图标 / 图片尺寸**
+
+- 根因：`activity_setting.xml` 里 `player`（播放设置）的 `nextFocusDown` 还写着 `@id/size`——早先 PY 资源管理与桌面图标两行还没插到播放设置下面时的旧指向，插入新行后没跟着改。按 ↓ 会从播放设置直接落到图片尺寸，把中间两行整段跳过；`size` 的 `nextFocusDown=@id/doh` 同理，跳过左半格的无痕模式并横跳到右半格的 DoH。
+- 修法：按实际行序把上下焦点链补全（硬编码的 `nextFocusUp/Down` 全部跟着新顺序对齐）：
+  点播 → 直播 → 壁纸 → 播放设置 → PY资源管理 → 桌面图标 → 图片尺寸 → 无痕模式 → 备份 → 缓存 → 版本 → 关于；右半列 无痕模式 ↔ DoH、备份 ↔ 恢复 横跳后 ↓ 按各自列继续（无痕模式 ↓ 备份，DoH ↓ 恢复），↑ 同路返回。
+- 附带：`size ↓` 由 `doh` 改为 `incognito`；`cache` 加 `nextFocusDown=@id/version`，`version` 加 `nextFocusDown=@id/about`、`nextFocusUp=@id/cache`（以前底部几行靠系统默认搜索）。
+- 已在 API 30 x86_64 模拟器（leanback debug 包）用 `uiautomator dump` 逐步验证：连续 12 次 ↓ 的焦点序列为 vod → live → wall → player → pySource → appIcon → size → incognito → backup → cache → version → about，连续 ↑ 原路返回；无痕模式 → 右 DoH → 下 恢复 → 上 DoH。
+
 ## 2.2.2（2026-12-29）
 
 **在线更新：下载线路改按实测吞吐选路 + 慢线自动换线 + 检查更新兜底（API 限流/打不开时走网页）+ 补上掉进默认客户端的 30s 超时**

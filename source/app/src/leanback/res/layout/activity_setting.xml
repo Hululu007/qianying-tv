@@ -217,7 +217,7 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
-            android:nextFocusDown="@id/size"
+            android:nextFocusDown="@id/pySource"
             android:nextFocusUp="@id/wall"
             android:orientation="horizontal">
 
@@ -238,6 +238,8 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/appIcon"
+            android:nextFocusUp="@id/player"
             android:orientation="horizontal">
 
             <com.google.android.material.textview.MaterialTextView
@@ -269,6 +271,8 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/size"
+            android:nextFocusUp="@id/pySource"
             android:orientation="horizontal">
 
             <com.google.android.material.textview.MaterialTextView
@@ -306,7 +310,8 @@
                 android:background="@drawable/selector_item"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
-                android:nextFocusDown="@id/doh"
+                android:nextFocusDown="@id/incognito"
+                android:nextFocusUp="@id/appIcon"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
@@ -347,6 +352,8 @@
                 android:background="@drawable/selector_item"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
+                android:nextFocusDown="@id/backup"
+                android:nextFocusUp="@id/size"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
@@ -378,6 +385,8 @@
                 android:background="@drawable/selector_item"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
+                android:nextFocusDown="@id/restore"
+                android:nextFocusUp="@id/size"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
@@ -418,6 +427,8 @@
                 android:background="@drawable/selector_item"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
+                android:nextFocusDown="@id/cache"
+                android:nextFocusUp="@id/incognito"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
@@ -437,6 +448,8 @@
                 android:background="@drawable/selector_item"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
+                android:nextFocusDown="@id/cache"
+                android:nextFocusUp="@id/doh"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
@@ -457,6 +470,7 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/version"
             android:nextFocusUp="@id/backup"
             android:orientation="horizontal">
 
@@ -487,6 +501,8 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/about"
+            android:nextFocusUp="@id/cache"
             android:orientation="horizontal">
 
             <com.google.android.material.textview.MaterialTextView
