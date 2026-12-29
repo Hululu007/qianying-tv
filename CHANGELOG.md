@@ -1,5 +1,19 @@
 # 更新日志
 
+## 2.2.6（2026-12-29）
+
+**开屏动画更顺：逐帧 shader 改成预渲染 Bitmap；顺手修正柔光方向（中心实边缘淡）**
+
+- 掉帧来源：`SplashExitView.onDraw` 每帧都在做 `drawRect` 全屏径向渐变（shader 逐像素求值）＋用 `canvas.scale` 画柔光大圆 ＋ `Drawable.setBounds/setAlpha/draw` 缩放 Q 标，且 `new RectF`、`getDisplayMetrics()` 也在每帧走。
+- 改法（`widget/SplashExitView.java`）：
+  1. 背景渐变在 `onSizeChanged` 里一次性画进 1/4 分辨率 Bitmap（`BG_SCALE=4`），每帧只 `drawBitmap(bgBitmap, null, bgDst, bgPaint)` 拉伸（FILTER_BITMAP_FLAG + DITHER_FLAG，柔和不糊）；
+  2. 柔光预渲染成 128×128 Bitmap，每帧按 `glowR` 的 dstRect 画，alpha 照旧 `(0.18+0.22*breath)*enterEase*fade`；
+  3. Q 标预渲染成 `2.18r × 1.06` 的 Bitmap，每帧 `drawBitmap` + `logoPaint.setAlpha` + dstRect 做 1.00–1.05 呼吸缩放；
+  4. 圆环线宽（2.4dp / TV 3.0dp）、`cx/cy/r/logoBase` 在 `onSizeChanged` 算好；`RectF` 复用；`onDraw` 里不再 new 对象、不再取 DisplayMetrics；
+  5. 柔光径向渐变色数组原来写成 `{0x00C7D0F4, 0xA6C7D0F4}`（中心透明、边缘实，呈边缘亮环），按文书规格改回中心 α0.65 → 边缘 α0。
+- 动画参数不变：Q 呼吸 1000ms 周期（scale ±0.05、alpha 0.90–1.00，起点 0.90/1.00）、柔光半径 `r*(1.55+0.35*breath)`、5 圈圆环（80ms 起 560ms 一圈，单圈 2000ms、`1.15r→2.50r`、峰值 0.42 线性衰减）、2350–2600ms 淡出、总 2600ms。
+- 已在 AVD API 30 x86_64（mobile debug）录屏抽帧核对：Q + 柔光 + 圆环 + 淡出正常，无崩溃。
+
 ## 2.2.5（2026-12-29）
 
 **开屏动画修正：Android 12+ 系统开屏那张 Q 不再被放大裁成「空心 Q」/空心方图；Q 完整显示后直接接呼吸，不再闪一下重新淡入**

@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.2.5**（versionCode 2205）
+- 当前版本：**2.2.6**（versionCode 2206）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,20 +23,22 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.2.5/   2.2.5 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.2.6/   2.2.6 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.2.5 改了什么（当前版本）
+## 2.2.6 改了什么（当前版本）
 
-1. **修开屏那张 Q 被裁成空心**：Android 12+ 会把非自适应启动图标放大 1.5 倍再按图标遮罩裁剪；启动图改为 Q 居中占画布 44%（自适应前景规格），放大后正好是完整 Q。
-2. **开屏到动画无缝**：系统开屏先显示完整 Q，退出动画从 Q 的呼吸起点（alpha 0.90 / scale 1.00）接上，去掉重新淡入；圆环、柔光、淡出参数不变。动画用的完整 Q 单独放在 `ic_splash_q.png`。
+1. **开屏动画掉帧优化**：背景渐变 / 柔光 / Q 标都预渲染成 Bitmap，每帧只 `drawBitmap` + 圆环 `drawCircle`；`onSizeChanged` 里算好尺寸与线宽，`onDraw` 不再 new 对象、不取 DisplayMetrics、不算全屏 shader。
+2. 顺带修正柔光方向：径向渐变由「中心透明→边缘实」改回规格的「中心 α0.65 → 边缘 α0」。
+3. 动画参数、时长、衔接与 2.2.5 相同。
 
-详细说明见 `releases/v2.2.5/README.md`。
+详细说明见 `releases/v2.2.6/README.md`。
 
 ## 之前的版本
 
+- **2.2.5** — 开屏修正：Android 12+ 放大 1.5 倍把 Q 裁成空心 → 启动图改自适应前景规格、动画用完整 Q
 - **2.2.4** — 开屏动画：淡紫灰径向渐变 + Q 标呼吸 + 疏朗圆环扩散
 - **2.2.3** — TV 设置页遥控焦点链修正（播放设置按下不再跳过 PY 资源管理/桌面图标）
 - **2.2.2** — 在线更新：下载线路按实测吞吐选路 + 慢线自动换线 + 检查更新网页兜底
