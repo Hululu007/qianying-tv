@@ -72,6 +72,7 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
+import com.fongmi.android.tv.widget.SplashExit;
 import com.github.catvod.net.OkHttp;
 import com.google.common.collect.Lists;
 
@@ -140,7 +141,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         instanceCount++;
-        SplashScreen.installSplashScreen(this);
+        SplashScreen splash = SplashScreen.installSplashScreen(this);
+        SplashExit.attach(splash, this);
         super.onCreate(savedInstanceState);
     }
 
