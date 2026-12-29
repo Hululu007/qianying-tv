@@ -1,5 +1,18 @@
 # 更新日志
 
+## 2.2.8（2026-12-29）
+
+**开屏动画加软件名「千映影视」：450–950ms 上浮淡入 + 字距 0.32em→0.18em 收拢，之后随 Q 呼吸起伏；手机在底部安全区、TV 在圆环下方**
+
+- 只改 `widget/SplashExitView.java`（在 2.2.6 预渲染 Bitmap 的架构上叠字，不掉帧）：
+  - 文案字面量 `"千映影视"`（不用 `R.string.app_name`），颜色 `#6B7699`，`Typeface.create("sans-serif-medium", NORMAL)`，`Paint.Align.CENTER`；字号 `fontSize = r * 0.32`；水平位置 `titleX = cx + 0.18r`。
+  - 手机竖屏：`titleTop = h - bottomInset - 1.25*fontSize`，`bottomInset = max(0.075h, navBottom + 12dp)`（`navBottom` 取 `getInsetsIgnoringVisibility(navigationBars).bottom`，API<30 走 `getSystemWindowInsetBottom()`，在 `onSizeChanged` / `onApplyWindowInsets` 里算）。
+  - TV（leanback/TV 特性）：`titleTop = cy + 1.37r`，不套竖屏底部安全区公式。
+  - 动画：`tp=clamp((t-450)/500)`、`te=ease(tp)`；alpha `te*(0.88+0.12*breath)*fade`；上浮 `(1-te)*10dp`（`baselineY = titleTop + (1-te)*10dp - fm.ascent`）；`setLetterSpacing(0.32 - 0.14*te)`；950ms 后 `te=1` 随呼吸 0.88–1.00 起伏，2350–2600ms 随整体淡出；`t<450ms` 文字 alpha=0 不可见。
+  - 字体排布 `textPaint.setTextSize` 在 `onSizeChanged` 里设一次；每帧只改 letterSpacing/alpha 并 `drawText`。
+- 其余动画参数、Q 呼吸、柔光、圆环、淡出、衔接、跳过逻辑不变；`Theme.Splash`/Manifest/依赖/version 红线未碰（版本号按指令升到 2.2.8/2208 用于发版）。
+- 已在 AVD API 30 x86_64 上分别用 mobile debug 与 leanback debug 包录屏抽帧：手机竖屏「千映影视」出现在底部安全区内、位置略右于中心；TV 横屏出现在 Q 圆环正下方；logcat 无 FATAL。
+
 ## 2.2.7（2026-12-29）
 
 **TV 端：历史页「全部清空」后首页「最近观看」卡片不消失**

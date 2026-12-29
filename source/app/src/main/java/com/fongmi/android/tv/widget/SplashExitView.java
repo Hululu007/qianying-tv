@@ -12,9 +12,12 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.animation.LinearInterpolator;
 
 import androidx.annotation.NonNull;
@@ -41,11 +44,17 @@ public class SplashExitView extends View {
     private static final float GLOW_PEAK_ALPHA = 0.65f;
     private static final int BG_SCALE = 4;
     private static final int GLOW_SIZE = 128;
+    private static final String TITLE = "千映影视";
+    private static final float TITLE_START_MS = 450f;
+    private static final float TITLE_RISE_MS = 500f;
+    private static final float TITLE_SPACING_FROM = 0.32f;
+    private static final float TITLE_SPACING_TO = 0.18f;
 
     private final Paint bgPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint logoPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bgDst = new RectF();
     private final RectF glowDst = new RectF();
     private final RectF logoDst = new RectF();
@@ -56,6 +65,8 @@ public class SplashExitView extends View {
     private Bitmap logoBitmap;
     private float cx, cy, r, logoBase;
     private float ringStroke;
+    private float density, fontSize, titleX, titleTop, titleRise;
+    private boolean tv;
 
     public SplashExitView(@NonNull Context context) {
         this(context, null);
@@ -70,8 +81,12 @@ public class SplashExitView extends View {
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setColor(Color.parseColor("#A8B8E0"));
         PackageManager pm = getContext().getPackageManager();
-        boolean tv = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION);
-        ringStroke = (tv ? 3.0f : 2.4f) * getResources().getDisplayMetrics().density;
+        tv = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION);
+        density = getResources().getDisplayMetrics().density;
+        ringStroke = (tv ? 3.0f : 2.4f) * density;
+        textPaint.setColor(Color.parseColor("#6B7699"));
+        textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        textPaint.setTextAlign(Paint.Align.CENTER);
     }
 
     @Override
@@ -83,10 +98,35 @@ public class SplashExitView extends View {
         r = Math.min(w, h) * 0.17f;
         logoBase = 2.18f * r;
         bgDst.set(0, 0, w, h);
+        fontSize = 0.32f * r;
+        titleX = cx + 0.18f * r;
+        titleRise = 10f * density;
+        titleTop = computeTitleTop(h, getRootWindowInsets());
+        textPaint.setTextSize(fontSize);
         ringPaint.setStrokeWidth(ringStroke);
         buildBackground(w, h);
         buildGlow();
         buildLogo();
+    }
+
+    private float computeTitleTop(float h, WindowInsets insets) {
+        if (tv) return cy + 1.37f * r;
+        float navBottom = 0f;
+        if (insets != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                navBottom = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom;
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                navBottom = insets.getSystemWindowInsetBottom();
+            }
+        }
+        float bottomInset = Math.max(0.075f * h, navBottom + 12f * density);
+        return h - bottomInset - 1.25f * fontSize;
+    }
+
+    @Override
+    public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        if (!tv && insets != null && getHeight() > 0) titleTop = computeTitleTop(getHeight(), insets);
+        return super.onApplyWindowInsets(insets);
     }
 
     private void buildBackground(int w, int h) {
@@ -156,6 +196,17 @@ public class SplashExitView extends View {
             logoDst.set(cx - half, cy - half, cx + half, cy + half);
             logoPaint.setAlpha(clampAlpha(255 * (0.90f + 0.10f * breath) * fade));
             canvas.drawBitmap(logoBitmap, null, logoDst, logoPaint);
+        }
+
+        // 软件名「千映影视」：450–950ms 淡入 + 上浮 10dp + 字距 0.32em→0.18em 收拢，之后随呼吸起伏
+        float tp = Math.min(1f, Math.max(0f, (t - TITLE_START_MS) / TITLE_RISE_MS));
+        float te = ease(tp);
+        int titleAlpha = clampAlpha(255 * te * (0.88f + 0.12f * breath) * fade);
+        if (titleAlpha > 0) {
+            textPaint.setLetterSpacing(TITLE_SPACING_FROM - (TITLE_SPACING_FROM - TITLE_SPACING_TO) * te);
+            textPaint.setAlpha(titleAlpha);
+            float baselineY = titleTop + (1f - te) * titleRise - textPaint.getFontMetrics().ascent;
+            canvas.drawText(TITLE, titleX, baselineY, textPaint);
         }
     }
 
