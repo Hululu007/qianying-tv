@@ -54,7 +54,7 @@ public class SplashExitView extends View {
     }
 
     private void init() {
-        Drawable d = AppCompatResources.getDrawable(getContext(), R.drawable.ic_splash_logo);
+        Drawable d = AppCompatResources.getDrawable(getContext(), R.drawable.ic_splash_q);
         logo = d == null ? null : d.mutate();
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setColor(Color.parseColor("#A8B8E0"));
@@ -108,13 +108,13 @@ public class SplashExitView extends View {
             canvas.drawCircle(cx, cy, rad, ringPaint);
         }
 
-        // Q 标淡入 + 呼吸
+        // Q 标：系统启动屏已显示完整 Q，这里直接接着呼吸（不再从 0 淡入，避免 Q 闪一下）
         if (logo != null) {
             float size = 2.18f * r;
-            float scale = 0.92f + 0.08f * enterEase + 0.05f * breath;
+            float scale = 1.00f + 0.05f * breath;
             float half = size * scale / 2f;
             logo.setBounds((int) (cx - half), (int) (cy - half), (int) (cx + half), (int) (cy + half));
-            logo.setAlpha(clampAlpha(255 * enterEase * (0.90f + 0.10f * breath) * fade));
+            logo.setAlpha(clampAlpha(255 * (0.90f + 0.10f * breath) * fade));
             logo.draw(canvas);
         }
     }
