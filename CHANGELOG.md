@@ -1,5 +1,16 @@
 # 更新日志
 
+## 2.2.9（2026-12-29）
+
+**开屏两行文案：主标题「千映影视」+ 标语「一屏千映  万象光影」（延后 120ms），水平右移改 0.12r；文字绘制去每帧分配**
+
+- 按《千映影视-开屏动画-AI执行文书 (3)》2.1 节，只改 `widget/SplashExitView.java`：
+  - 标语字面量 `"一屏千映  万象光影"`（中间两个半角空格），颜色 `#8790AE`，字号 `subSize = r×0.23`；主标题仍 `#6B7699`、`r×0.32`；两行共用 `titleX = cx + 0.12r`（原 0.18r）、`sans-serif-medium`、居中。
+  - 手机竖屏：`subTop = h - bottomInset - 1.25×subSize`，`mainTop = subTop - 1.9×subSize`（`bottomInset = max(0.075h, navBottom + 12dp)` 不变）；TV 横屏：`mainTop = cy + 1.37r`，`subTop = mainTop + 1.25×mainSize + 6dp`。
+  - 主标题 450–950ms（上浮 10dp、字距 0.32em→0.18em）；标语延后 120ms：570–1070ms（上浮 8dp、字距 0.30em→0.18em）；alpha 分别 `te×(0.88+0.12×breath)×fade` 与 `tse×(0.88+0.12×breath)×fade×0.90`；2350–2600ms 随整体淡出。
+- 性能：两行拆成两个 Paint（颜色/字号/字体只在 `init`+`onSizeChanged` 设一次），`ascent` 在 `onSizeChanged` 算好——不再每帧 `getFontMetrics()` 分配对象；`alpha<=0` 时整段跳过 `drawText`（450ms 前 / 570ms 前零开销）；其余动画仍是 2.2.6 的预渲染 Bitmap 路径（背景 1/4 分辨率、柔光 128px、Q 标 Bitmap，`RectF` 复用、`onDraw` 零 new）。
+- 已在 AVD API 30 x86_64 上用 mobile debug 与 leanback debug 录屏抽帧核对：手机竖屏底部两行依次淡入上浮、位于导航条上方安全区；TV 横屏两行在 Q 圆环下方（`mainTop=cy+1.37r`、`subTop` 顺延）；logcat 无 FATAL。
+
 ## 2.2.8（2026-12-29）
 
 **开屏动画加软件名「千映影视」：450–950ms 上浮淡入 + 字距 0.32em→0.18em 收拢，之后随 Q 呼吸起伏；手机在底部安全区、TV 在圆环下方**

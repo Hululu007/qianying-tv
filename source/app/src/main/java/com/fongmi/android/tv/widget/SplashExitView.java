@@ -45,16 +45,22 @@ public class SplashExitView extends View {
     private static final int BG_SCALE = 4;
     private static final int GLOW_SIZE = 128;
     private static final String TITLE = "千映影视";
-    private static final float TITLE_START_MS = 450f;
-    private static final float TITLE_RISE_MS = 500f;
-    private static final float TITLE_SPACING_FROM = 0.32f;
-    private static final float TITLE_SPACING_TO = 0.18f;
+    private static final String SLOGAN = "一屏千映  万象光影";
+    private static final float TEXT_START_MS = 450f;
+    private static final float TEXT_SUB_DELAY_MS = 120f;
+    private static final float TEXT_RISE_MS = 500f;
+    private static final float MAIN_SPACING_FROM = 0.32f;
+    private static final float SUB_SPACING_FROM = 0.30f;
+    private static final float TEXT_SPACING_TO = 0.18f;
+    private static final float MAIN_RISE_DP = 10f;
+    private static final float SUB_RISE_DP = 8f;
 
     private final Paint bgPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint logoPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bgDst = new RectF();
     private final RectF glowDst = new RectF();
     private final RectF logoDst = new RectF();
@@ -65,7 +71,7 @@ public class SplashExitView extends View {
     private Bitmap logoBitmap;
     private float cx, cy, r, logoBase;
     private float ringStroke;
-    private float density, fontSize, titleX, titleTop, titleRise;
+    private float density, titleX, mainTop, subTop, mainAscent, subAscent;
     private boolean tv;
 
     public SplashExitView(@NonNull Context context) {
@@ -84,9 +90,13 @@ public class SplashExitView extends View {
         tv = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION);
         density = getResources().getDisplayMetrics().density;
         ringStroke = (tv ? 3.0f : 2.4f) * density;
-        textPaint.setColor(Color.parseColor("#6B7699"));
-        textPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        textPaint.setTextAlign(Paint.Align.CENTER);
+        Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        mainPaint.setColor(Color.parseColor("#6B7699"));
+        mainPaint.setTypeface(medium);
+        mainPaint.setTextAlign(Paint.Align.CENTER);
+        subPaint.setColor(Color.parseColor("#8790AE"));
+        subPaint.setTypeface(medium);
+        subPaint.setTextAlign(Paint.Align.CENTER);
     }
 
     @Override
@@ -98,19 +108,24 @@ public class SplashExitView extends View {
         r = Math.min(w, h) * 0.17f;
         logoBase = 2.18f * r;
         bgDst.set(0, 0, w, h);
-        fontSize = 0.32f * r;
-        titleX = cx + 0.18f * r;
-        titleRise = 10f * density;
-        titleTop = computeTitleTop(h, getRootWindowInsets());
-        textPaint.setTextSize(fontSize);
+        titleX = cx + 0.12f * r;
+        mainPaint.setTextSize(0.32f * r);
+        subPaint.setTextSize(0.23f * r);
+        mainAscent = mainPaint.getFontMetrics().ascent;
+        subAscent = subPaint.getFontMetrics().ascent;
+        computeTitleTops(h, getRootWindowInsets());
         ringPaint.setStrokeWidth(ringStroke);
         buildBackground(w, h);
         buildGlow();
         buildLogo();
     }
 
-    private float computeTitleTop(float h, WindowInsets insets) {
-        if (tv) return cy + 1.37f * r;
+    private void computeTitleTops(float h, WindowInsets insets) {
+        if (tv) {
+            mainTop = cy + 1.37f * r;
+            subTop = mainTop + 1.25f * mainPaint.getTextSize() + 6f * density;
+            return;
+        }
         float navBottom = 0f;
         if (insets != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -120,12 +135,13 @@ public class SplashExitView extends View {
             }
         }
         float bottomInset = Math.max(0.075f * h, navBottom + 12f * density);
-        return h - bottomInset - 1.25f * fontSize;
+        subTop = h - bottomInset - 1.25f * subPaint.getTextSize();
+        mainTop = subTop - 1.9f * subPaint.getTextSize();
     }
 
     @Override
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
-        if (!tv && insets != null && getHeight() > 0) titleTop = computeTitleTop(getHeight(), insets);
+        if (!tv && insets != null && getHeight() > 0) computeTitleTops(getHeight(), insets);
         return super.onApplyWindowInsets(insets);
     }
 
@@ -198,15 +214,26 @@ public class SplashExitView extends View {
             canvas.drawBitmap(logoBitmap, null, logoDst, logoPaint);
         }
 
-        // 软件名「千映影视」：450–950ms 淡入 + 上浮 10dp + 字距 0.32em→0.18em 收拢，之后随呼吸起伏
-        float tp = Math.min(1f, Math.max(0f, (t - TITLE_START_MS) / TITLE_RISE_MS));
+        // 主标题「千映影视」：450–950ms 淡入 + 上浮 10dp + 字距 0.32em→0.18em 收拢，之后随呼吸起伏
+        float tp = Math.min(1f, Math.max(0f, (t - TEXT_START_MS) / TEXT_RISE_MS));
         float te = ease(tp);
-        int titleAlpha = clampAlpha(255 * te * (0.88f + 0.12f * breath) * fade);
-        if (titleAlpha > 0) {
-            textPaint.setLetterSpacing(TITLE_SPACING_FROM - (TITLE_SPACING_FROM - TITLE_SPACING_TO) * te);
-            textPaint.setAlpha(titleAlpha);
-            float baselineY = titleTop + (1f - te) * titleRise - textPaint.getFontMetrics().ascent;
-            canvas.drawText(TITLE, titleX, baselineY, textPaint);
+        int mainAlpha = clampAlpha(255 * te * (0.88f + 0.12f * breath) * fade);
+        if (mainAlpha > 0) {
+            mainPaint.setLetterSpacing(MAIN_SPACING_FROM - (MAIN_SPACING_FROM - TEXT_SPACING_TO) * te);
+            mainPaint.setAlpha(mainAlpha);
+            float baselineY = mainTop + (1f - te) * MAIN_RISE_DP * density - mainAscent;
+            canvas.drawText(TITLE, titleX, baselineY, mainPaint);
+        }
+
+        // 标语「一屏千映  万象光影」（中间两个半角空格）：延后 120ms，570–1070ms 淡入 + 上浮 8dp + 字距 0.30em→0.18em
+        float ts = Math.min(1f, Math.max(0f, (t - TEXT_START_MS - TEXT_SUB_DELAY_MS) / TEXT_RISE_MS));
+        float tse = ease(ts);
+        int subAlpha = clampAlpha(255 * tse * (0.88f + 0.12f * breath) * fade * 0.90f);
+        if (subAlpha > 0) {
+            subPaint.setLetterSpacing(SUB_SPACING_FROM - (SUB_SPACING_FROM - TEXT_SPACING_TO) * tse);
+            subPaint.setAlpha(subAlpha);
+            float baselineY = subTop + (1f - tse) * SUB_RISE_DP * density - subAscent;
+            canvas.drawText(SLOGAN, titleX, baselineY, subPaint);
         }
     }
 
