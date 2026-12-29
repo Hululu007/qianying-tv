@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.2.3**（versionCode 2203）
+- 当前版本：**2.2.4**（versionCode 2204）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,20 +23,21 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.2.3/   2.2.3 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.2.4/   2.2.4 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.2.3 改了什么（当前版本）
+## 2.2.4 改了什么（当前版本）
 
-1. **TV 设置页遥控焦点链**：播放设置按 ↓ 不再跳过 PY 资源管理 / 桌面图标（旧 `nextFocusDown=@id/size` 是插入新行之前写的）；图片尺寸按 ↓ 落到无痕模式而不是横跳到 DoH。
-2. 上下链按实际行序补全：点播 → 直播 → 壁纸 → 播放设置 → PY资源管理 → 桌面图标 → 图片尺寸 → 无痕模式 → 备份 → 缓存 → 版本 → 关于，↑ 原路返回；无痕模式 ↔ DoH、备份 ↔ 恢复横跳后按列继续。
+1. **开屏动画**：冷启动后由系统启动屏接一段 2600ms 的绘制动画——淡紫灰径向渐变底 + 透明 Q 标淡入与呼吸 + 5 圈缓慢疏朗圆环扩散，结束自动移除覆盖层；点击画面或按遥控器/键盘任意键可立即跳过。
+2. 启动图换成透明 Q 标（302×308），`splash_background` 改为 `#DDE3F4`，冷启动不再闪黑；未新建 Activity、未改 Manifest 与 `Theme.Splash`、未新增依赖。
 
-详细说明见 `releases/v2.2.3/README.md`。
+详细说明见 `releases/v2.2.4/README.md`。
 
 ## 之前的版本
 
+- **2.2.3** — TV 设置页遥控焦点链修正（播放设置按下不再跳过 PY 资源管理/桌面图标）
 - **2.2.2** — 在线更新：下载线路按实测吞吐选路 + 慢线自动换线 + 检查更新网页兜底
 - **2.2.1** — 网页端上传修复（对话框不再压 history，整页后退/重载不再吞掉上传）
 - **2.2.0** — 弹幕模块按执行文书三阶段优化（TASK-01～19）+ 网页端上传初修

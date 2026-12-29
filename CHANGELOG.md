@@ -1,5 +1,15 @@
 # 更新日志
 
+## 2.2.4（2026-12-29）
+
+**开屏动画：淡紫灰径向渐变 + 透明 Q 标淡入/呼吸 + 缓慢疏朗圆环扩散（2600ms，纯 Canvas 绘制）**
+
+- 新增 `widget/SplashExitView.java`：按定稿参数绘制——径向渐变 `#DDE3F4 → #EEECF4`（`R = hypot(w/2, h/2)`）、同频柔光 `#C7D0F4`（半径 `r*(1.55+0.35*breath)`）、`#A8B8E0` 圆环 5 圈（80ms 起每 560ms 一圈，单圈 2000ms，`1.15r → 2.50r`，峰值 alpha 0.42 线性衰减）、Q 标 0–400ms 淡入（scale `0.92 → 1.00`）后 1000ms 周期呼吸（scale `±0.05`，alpha `0.90–1.00`），`2350–2600ms` 整体淡出；`1-(1-t)^2.64` 缓动；Shader 只在 `onSizeChanged` 建一次；TV（leanback/TV 特性）圆环线宽 3.0dp、手机 2.4dp。
+- 新增 `widget/SplashExit.java`：`attach(SplashScreen, Activity)` 挂 `setOnExitAnimationListener`——隐藏系统图标视图、叠上 `SplashExitView`、动画结束自动 `provider.remove()`；点击画面或遥控器/键盘任意键立即跳过（`AtomicBoolean` 幂等，先 `release()` 再 `remove()`，Activity 已销毁时不再移除覆盖层）。
+- `mobile` / `leanback` 两端 `HomeActivity.onCreate` 各接入一行 `SplashExit.attach(splash, this)`（`SplashScreen` 1.2.0 无 `getInstance`，用 `installSplashScreen(this)` 的返回值）。不新建 Activity、不改 Manifest 与 `activity-alias`、不改 `Theme.Splash`、不动 `pendingAction`/`initView`。
+- 启动图 `drawable-nodpi/ic_splash_logo.png` 换成透明底 Q 标（302×308）；`splash_background` 由 `#0A0A0C` 改为 `#DDE3F4`，冷启动那一瞬不再是黑色圆角方块。
+- 已在 API 30 x86_64 模拟器（mobile debug 包）抓帧核对：渐变底 → 柔光/圆环/Q 标 → 约 2.6s 后进入主页；点击与方向键均可跳过，无崩溃。
+
 ## 2.2.3（2026-12-29）
 
 **TV 设置页遥控焦点链修正：「播放设置」按 ↓ 不再跳过 PY 资源管理 / 桌面图标 / 图片尺寸**
