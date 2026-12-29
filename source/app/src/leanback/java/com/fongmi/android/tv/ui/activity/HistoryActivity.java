@@ -83,7 +83,8 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
     }
 
     private void clearAll() {
-        History.clear(VodConfig.getCid());
+        // 同步删库：History.clear 是串行后台任务，后面的 setItems / RefreshEvent 会抢在删除前查到旧数据
+        History.delete(VodConfig.getCid());
         mAdapter.setDelete(false);
         mAdapter.setItems(History.get());
         mBinding.progressLayout.showContent(true, mAdapter.getItemCount());

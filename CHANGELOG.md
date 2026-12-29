@@ -1,5 +1,13 @@
 # 更新日志
 
+## 2.2.7（2026-12-29）
+
+**TV 端：历史页「全部清空」后首页「最近观看」卡片不消失**
+
+- 根因：`History.clear(cid)` 是把删库丢给串行后台线程（`Task.executeSerial`），而 `HistoryActivity.clearAll()` 紧接着就同步重查列表并 `RefreshEvent.history()`；`HomeActivity` 的 `onRefreshEvent`（主线程同步收到）此时去查库，删除任务多半还没跑，于是拿到的还是清空前的旧历史，首页的「最近观看」行原样保留。
+- 修法：`leanback/.../HistoryActivity.clearAll()` 改成直接 `History.delete(VodConfig.getCid())` 同步删完，再重查列表 / 发 `RefreshEvent.history()`；`leanback/.../HistoryActivity`/`HomeActivity` 返回首页时也补一层保险——`HomeActivity.onResume()` 里调用 `getHistory()`，从历史页或播放页回来都会按库里的最新数据刷一遍「最近观看」行。
+- 验证（AVD oktv API 30 x86_64，leanback debug 包）：往 History 表塞两条测试记录（cid=0）→ 首页出现两张「最近观看」卡片 → 进 HistoryActivity 点 Clear → OK → 页内显示空、数据库 `select count(*) from History` = 0 → 返回首页，两张卡片已消失。
+
 ## 2.2.6（2026-12-29）
 
 **开屏动画更顺：逐帧 shader 改成预渲染 Bitmap；顺手修正柔光方向（中心实边缘淡）**
