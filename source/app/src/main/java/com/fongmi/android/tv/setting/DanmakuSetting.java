@@ -115,7 +115,7 @@ public class DanmakuSetting {
         LISTENERS.remove(listener);
     }
 
-    private static void notifyApiChanged() {
+    public static void notifyApiChanged() {
         for (Runnable listener : LISTENERS) App.post(listener);
     }
 

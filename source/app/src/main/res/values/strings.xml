@@ -861,4 +861,22 @@
     <string name="danmaku_api_test_timeout">Not finished: no response within 60s</string>
     <string name="danmaku_api_test_auto_timeout">Auto collect: no response within 60s</string>
     <string name="version_check_failed">Update check failed: %s</string>
+    <string name="push_title">Push to TV</string>
+    <string name="push_pick_vod">VOD sources (incl. address list)</string>
+    <string name="push_pick_live">Live sources (incl. address list)</string>
+    <string name="push_pick_py">PY sources (excl. private group)</string>
+    <string name="push_pick_danmaku">Danmaku APIs</string>
+    <string name="push_pick_wall">Wallpaper API list</string>
+    <string name="push_pending">Pushing to %1$s…</string>
+    <string name="push_sent">Sent — confirm on the TV</string>
+    <string name="push_nothing">Nothing selected</string>
+    <string name="push_receive_title">Push sync request</string>
+    <string name="push_receive_message">%1$s wants to push:
+VOD sources %2$d
+Live sources %6$d
+PY sources %3$d
+Danmaku APIs %4$d
+Wallpaper APIs %5$d
+Only adds to lists; current config stays.</string>
+    <string name="push_receive_done">Push content saved</string>
 </resources>

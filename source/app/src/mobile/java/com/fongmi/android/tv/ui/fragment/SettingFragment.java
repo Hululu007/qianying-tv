@@ -37,6 +37,7 @@ import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
+import com.fongmi.android.tv.ui.dialog.ConfigPushDialog;
 import com.fongmi.android.tv.ui.dialog.DeviceConnectDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
@@ -174,9 +175,16 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
     }
 
     private boolean onMenuItemClick(MenuItem item) {
-        if (item.getItemId() != R.id.deviceConnect) return false;
-        DeviceConnectDialog.show(requireActivity());
-        return true;
+        int id = item.getItemId();
+        if (id == R.id.deviceConnect) {
+            DeviceConnectDialog.show(requireActivity());
+            return true;
+        }
+        if (id == R.id.devicePush) {
+            ConfigPushDialog.pick(requireActivity());
+            return true;
+        }
+        return false;
     }
 
     @Override

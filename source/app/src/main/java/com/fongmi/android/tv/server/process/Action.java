@@ -170,6 +170,7 @@ public class Action implements Process {
     private void receiveSync(Map<String, String> params, String type, boolean force) {
         if ("history".equals(type)) syncHistory(params, force);
         else if ("keep".equals(type)) syncKeep(params, force);
+        else if ("config".equals(type)) PushSync.receive(params);
     }
 
     private void post(Device device, String type, FormBody.Builder body, boolean force) throws IOException {

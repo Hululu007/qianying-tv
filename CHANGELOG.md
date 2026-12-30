@@ -1,5 +1,19 @@
 # 更新日志
 
+## 2.3.4（2026-12-30）
+
+**手机端「推送到 TV」：一键把 点播源（含地址列表）/ 直播源（含直播列表）/ PY 源（普通组）/ 弹幕接口 / 壁纸接口列表 推给同网段的电视；TV 弹确认框后才写入各自列表（同地址/同名直接覆盖，不带缓存让 TV 重新拉），不切换当前配置**
+
+- 手机端（`mobile/res/menu/menu_setting.xml`、`SettingFragment`、新增 `ui/dialog/ConfigPushDialog.java`）：
+  - 设置页工具栏「Connect」旁新增「推送到 TV」按钮（`ic_sync_upload`），原「连接手机网页端」（DeviceConnectDialog / 扫码开 TV 网页）保留不变；
+  - 点按钮先弹多选对话框：点播源（含点播地址列表）、直播源（含直播地址列表）、PY 源（不含隐私分组）、弹幕接口、壁纸接口列表（默认全选，可任意勾选）；
+  - 确定后进入设备列表（复用 `DeviceDialog` / `ScanTask` 扫描同网段 TV），点设备即 `POST /action?do=sync&mode=1&type=config`：`device` + `configs`（点播 Config：当前 + 列表）/ `lives`（直播 Config）/ `walls`（壁纸 Config）/ `py`（普通组 .py 文件名 + 内容）/ `danmaku`（弹幕接口名 + 地址）；Config 只带 url/name/logo/home/parse，**不带 json 缓存**。
+- TV 端（`Action.receiveSync` 新增 `config` 分支 → 新增 `server/process/PushSync.java`；`DanmakuSetting.notifyApiChanged` 改 public）：
+  - 收到后弹确认框（`GlassAlertBuilder`）：来源手机名 + 点播/直播/PY/弹幕/壁纸各多少条；点「确定」才写入，点「取消」不写；
+  - 写入各自列表：点播→`Config` type 0、直播→type 1、壁纸→type 2（按 url upsert，**同地址直接覆盖** name/logo/home/parse，`json` 清空让 TV 重新拉）；PY→`files/py` + 可见 `TV/py`（同名覆盖，随后 `PySourceManager.apply()`）；弹幕→同地址替换名称、没有的追加，`saveApiList` + `notifyApiChanged`；
+  - 只写列表：不调 `Config.update()` / `VodConfig.load`，不切换当前配置；历史/收藏不动。
+- 实测（AVD API 30，leanback debug + adb forward 其 Nano 端口）：POST 推送包（点播 2 / 直播 1 / PY 1 / 弹幕 1 / 壁纸 1）→ TV 弹 "Push sync request" 确认框（各项数量正确）→ 点 OK 后 `Config`（type 0/1/2）、`files/py/my_spider.py`、`danmaku_api_list` 全部写入且已有壁纸配置保留；再推同名/同地址 → 名称、logo、py 内容、弹幕名称均被覆盖且无重复。手机端实测设置页出现「Push to TV」按钮，点开 5 项多选对话框（默认全选），点确定进入设备扫描列表，无崩溃。
+
 ## 2.3.3（2026-12-30）
 
 **修 2.3.2 壁纸换不了：Glide 按 `wallpaper_cache` 固定路径命中旧图缓存 → 加 lastModified 签名**

@@ -824,4 +824,22 @@
     <string name="danmaku_api_test_timeout">未完成：60 秒内没返回</string>
     <string name="danmaku_api_test_auto_timeout">自动采集：60 秒内没返回</string>
     <string name="version_check_failed">检查更新失败：%s</string>
+    <string name="push_title">推送到 TV</string>
+    <string name="push_pick_vod">点播源（含点播地址列表）</string>
+    <string name="push_pick_live">直播源（含直播地址列表）</string>
+    <string name="push_pick_py">PY 源（不含隐私分组）</string>
+    <string name="push_pick_danmaku">弹幕接口</string>
+    <string name="push_pick_wall">壁纸接口列表</string>
+    <string name="push_pending">正在向 %1$s 推送…</string>
+    <string name="push_sent">已发送，请在 TV 上确认接收</string>
+    <string name="push_nothing">没有选择要推送的内容</string>
+    <string name="push_receive_title">收到推送同步</string>
+    <string name="push_receive_message">%1$s 请求推送同步：
+点播源 %2$d 个
+直播源 %6$d 个
+PY 源 %3$d 个
+弹幕接口 %4$d 个
+壁纸接口 %5$d 个
+只写入列表，不切换当前配置。</string>
+    <string name="push_receive_done">已接收推送内容</string>
 </resources>
