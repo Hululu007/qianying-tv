@@ -93,7 +93,8 @@ abstract class BaseConfig {
                 cancelLoad();
                 future.cancel(true);
             }
-            future = Task.submit(() -> loadConfig(id, config, callback));
+            Config current = getConfig();
+            future = Task.submit(() -> loadConfig(id, current, callback));
         }
         callback.start();
     }

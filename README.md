@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.2.9**（versionCode 2209）
+- 当前版本：**2.3.0**（versionCode 2300）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,21 +23,21 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.2.9/   2.2.9 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.3.0/   2.3.0 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.2.9 改了什么（当前版本）
+## 2.3.0 改了什么（当前版本）
 
-1. **开屏两行文案**：主标题「千映影视」+ 标语「一屏千映  万象光影」（两个半角空格，`#8790AE`、`r×0.23`），标语比主标题晚 120ms 淡入上浮、字距 0.30em→0.18em；两行水平位置改为 `cx+0.12r`。
-2. 手机竖屏两行排底部安全区（`subTop = h-bottomInset-1.25×subSize`，`mainTop = subTop-1.9×subSize`）；TV 横屏 `mainTop = cy+1.37r`、`subTop = mainTop+1.25×mainSize+6dp`。
-3. 文字绘制去掉每帧分配：两个 Paint、ascent 预计算、alpha 为 0 不画；动画其余部分仍是预渲染 Bitmap 的快路径。
+1. **设置页 UI 改版（手机 + TV）**：顶部三列源概览卡（点播 / 直播 / 壁纸）+ 「播放与界面」「网络与数据」两张分组卡片 + 「关于」独立卡；手机版操作按钮 38dp 热区、TV 版三段式焦点（大卡 → 填源按钮 → 圆形按钮）与 23 项 `nextFocus` 矩阵；所有功能、ID、监听与 Java 代码未动。
+2. **修 TV 空配置壁纸刷新崩溃**：`BaseConfig.load(Callback)` 在 `config` 为 null 时改走 `getConfig()`（回落 `defaultConfig()`），未配置壁纸源时点 / 长按「刷新壁纸」不再 NPE。
 
-详细说明见 `releases/v2.2.9/README.md`。
+详细说明见 `releases/v2.3.0/README.md`。
 
 ## 之前的版本
 
+- **2.2.9** — 开屏两行文案：主标题「千映影视」+ 标语「一屏千映  万象光影」
 - **2.2.8** — 开屏动画加软件名「千映影视」
 - **2.2.7** — TV 历史清空后首页「最近观看」残留修复（同步删库 + 返回刷新）
 - **2.2.6** — 开屏动画掉帧优化（背景/柔光/Q 标预渲染 Bitmap）+ 柔光方向修正

@@ -1,5 +1,20 @@
 # 更新日志
 
+## 2.3.0（2026-12-30）
+
+**设置页 UI 改版（手机版 + TV 版，方案 C 优化版）：顶部三列源概览卡 + 「播放与界面」「网络与数据」分组卡片 + 「关于」独立卡；TV 遥控三级焦点矩阵重排；修 `BaseConfig.load(Callback)` 空配置 NPE**
+
+- 手机版（`mobile/res/layout/fragment_setting.xml` + 新增 `shape_setting_*` / `ic_setting_card_*`，Java 零改动）：
+  - 顶部三列源卡 118dp（点播 / 直播 / 壁纸，等宽、间距 11dp、圆角 10dp）：13dp 类别图标 + 12sp 类别名、15sp 粗体居中源名（单行省略）、两个 38×38dp 操作按钮（`shape_setting_op_touch` 四周内缩 4dp 画 30dp 胶囊，间距 14dp，点击热区 38dp）；
+  - 分组标题（3×14dp `?attr/colorPrimary` 竖条 + 16sp 粗体）；两组 `shape_setting_card` 圆角容器（内边距 12dp，行 minHeight 44dp / padding 8dp / 0.5dp 细分隔线）；`about` 独立卡（marginTop 24dp）；行序与全部 ID 不变；
+  - `backup` / `restore` 去掉重复内边距，与其它行左右对齐。
+- TV 版（`leanback/res/layout/activity_setting.xml` + 新增 `shape_tv_setting_*` / `selector_tv_setting_*` / `ic_setting_card_*`，Java 零改动）：
+  - 三张 140dp 源卡 `cardVod` / `cardLive` / `cardWall`（可聚焦、整卡白框、`clickable=false`）；`vod` / `live` / `wall` 下移为卡内 32dp「填源按钮」（独立焦点白框、保留点击/长按）；44dp 圆形操作按钮（间距 28dp）；
+  - 分组标题 4×18dp `#B9F2DC` 竖条 + 18sp；两组 `shape_tv_setting_group` 容器（内边距 24dp）；行改用新增 `selector_tv_setting_row` 显示焦点白框（原来的 `selector_item` 已移除，不加就没有焦点反馈）；`incognito` / `doh` 拆为上下两行；`about` 独立卡（marginTop 22dp）；`restore` 右对齐；
+  - 23 项显式 `nextFocus*` 矩阵：`←→` 在 `cardVod ↔ cardLive ↔ cardWall` 切换（边界停住）；大卡 `↓` → 填源按钮 → 第一个圆形按钮；填源按钮 / 圆钮横向越界一律落相邻大卡；圆钮 `↓` → `player`，之后 `pySource → appIcon → size → incognito → doh → backup ↔ restore → cache → version → about`，`↑` 逐级原路回退。
+- 修 `BaseConfig.load(Callback)` 的 NPE：`config` 字段为 null（全新安装 / 未配置过该类型源）时改用 `getConfig()`（回落 `defaultConfig()`）——未配置壁纸源时点 / 长按「刷新壁纸」不再崩在 `BaseConfig.java:122`（`config.getUrl()` on null）。
+- 已在 AVD API 30 x86_64 上用 mobile / leanback debug 包实测：手机 38dp 按钮、11/14dp 间距、44dp 行高、24dp 关于间距按 uiautomator bounds 核对；TV 焦点逐键对矩阵走查全部通过（OK 大卡无动作、填源按钮 OK 打开订阅配置、长按 OK 打开编辑地址）；点「刷新壁纸」不再崩溃，logcat 无 FATAL。
+
 ## 2.2.9（2026-12-29）
 
 **开屏两行文案：主标题「千映影视」+ 标语「一屏千映  万象光影」（延后 120ms），水平右移改 0.12r；文字绘制去每帧分配**
