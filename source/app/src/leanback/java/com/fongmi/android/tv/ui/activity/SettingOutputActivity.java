@@ -47,7 +47,8 @@ public class SettingOutputActivity extends BaseActivity {
 
     private void setVisible() {
         boolean exo = PlayerSetting.isExo();
-        mBinding.tunnel.setVisibility(exo ? View.VISIBLE : View.GONE);
+        // 隧道模式已停用（部分电视开隧道会黑屏只剩声音），这一行不再展示
+        mBinding.tunnel.setVisibility(View.GONE);
         mBinding.audioPassThrough.setVisibility(View.VISIBLE);
     }
 

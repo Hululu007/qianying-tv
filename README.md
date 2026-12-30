@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.3.0**（versionCode 2300）
+- 当前版本：**2.3.1**（versionCode 2301）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,20 +23,23 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.3.0/   2.3.0 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.3.1/   2.3.1 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.3.0 改了什么（当前版本）
+## 2.3.1 改了什么（当前版本）
 
-1. **设置页 UI 改版（手机 + TV）**：顶部三列源概览卡（点播 / 直播 / 壁纸）+ 「播放与界面」「网络与数据」两张分组卡片 + 「关于」独立卡；手机版操作按钮 38dp 热区、TV 版三段式焦点（大卡 → 填源按钮 → 圆形按钮）与 23 项 `nextFocus` 矩阵；所有功能、ID、监听与 Java 代码未动。
-2. **修 TV 空配置壁纸刷新崩溃**：`BaseConfig.load(Callback)` 在 `config` 为 null 时改走 `getConfig()`（回落 `defaultConfig()`），未配置壁纸源时点 / 长按「刷新壁纸」不再 NPE。
+1. **TV 设置页三卡协调微调**：填源按钮 36dp 高、左右留 53dp（约卡宽 62%）、圆角 8dp；圆形按钮 48dp、间距 52dp、距填源 14dp；焦点矩阵不变。
+2. **停用隧道模式**：输出设置里开启隧道会让部分电视「有声无画」黑屏 —— `isTunnel()` 恒 false、旧设置自动按关闭处理，输出设置页隐藏该行。
+3. **PY 源历史 / 最近观看封面**：详情接口没有 `vod_pic` 时不再把历史里已有的封面覆盖成空。
+4. **切换视频壁纸报「配置取得失败」**：首帧抽取失败不再中断壁纸切换，只放弃快照。
 
-详细说明见 `releases/v2.3.0/README.md`。
+详细说明见 `releases/v2.3.1/README.md`。
 
 ## 之前的版本
 
+- **2.3.0** — 设置页 UI 改版（手机 + TV 方案 C）+ 修 `BaseConfig.load(Callback)` 空配置 NPE
 - **2.2.9** — 开屏两行文案：主标题「千映影视」+ 标语「一屏千映  万象光影」
 - **2.2.8** — 开屏动画加软件名「千映影视」
 - **2.2.7** — TV 历史清空后首页「最近观看」残留修复（同步删库 + 返回刷新）

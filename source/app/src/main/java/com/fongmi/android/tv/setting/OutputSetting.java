@@ -26,12 +26,12 @@ public class OutputSetting {
     }
 
     public static boolean isTunnel() {
-        return Prefers.getBoolean("output_tunnel");
+        // 隧道模式（Exo 音频 tunneling）在部分电视上会变成「有声无画」黑屏，已停用：旧版存过 true 的也一律按关闭处理
+        return false;
     }
 
     public static void putTunnel(boolean tunnel) {
-        Prefers.put("output_tunnel", tunnel);
-        if (tunnel) putRender(RENDER_SURFACE);
+        Prefers.put("output_tunnel", false);
     }
 
     public static boolean isTunnelingEnabled() {

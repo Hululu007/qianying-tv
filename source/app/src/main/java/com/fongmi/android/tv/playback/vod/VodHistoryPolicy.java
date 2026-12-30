@@ -28,7 +28,8 @@ public class VodHistoryPolicy {
         if (Setting.isIncognito()) history.delete();
         item.checkName(history.getVodName());
         history.setVodName(item.getName());
-        history.setVodPic(item.getPic());
+        // 详情接口不给封面（部分 PY 源 detail 无 vod_pic）时不要用空串覆盖历史里已有的封面
+        if (!TextUtils.isEmpty(item.getPic())) history.setVodPic(item.getPic());
         return history;
     }
 

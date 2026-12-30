@@ -98,12 +98,18 @@ public class WallConfig extends BaseConfig {
         else Setting.putWallType(0);
     }
 
-    private void setSnapshot(File file) throws Throwable {
-        Bitmap bitmap = Glide.with(App.get()).asBitmap().frame(0).load(file).override(ResUtil.getScreenWidth(), ResUtil.getScreenHeight()).skipMemoryCache(true).diskCacheStrategy(DiskCacheStrategy.NONE).submit().get();
-        try (FileOutputStream fos = new FileOutputStream(Path.wallCache())) {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos);
-        } finally {
-            bitmap.recycle();
+    private void setSnapshot(File file) {
+        try {
+            Bitmap bitmap = Glide.with(App.get()).asBitmap().frame(0).load(file).override(ResUtil.getScreenWidth(), ResUtil.getScreenHeight()).skipMemoryCache(true).diskCacheStrategy(DiskCacheStrategy.NONE).submit().get();
+            try (FileOutputStream fos = new FileOutputStream(Path.wallCache())) {
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos);
+            } finally {
+                bitmap.recycle();
+            }
+        } catch (Throwable e) {
+            // 部分视频壁纸抽不到首帧（MediaMetadataRetriever / GlideException）时，只放弃首帧快照，不让整次壁纸切换报「配置取得失败」
+            e.printStackTrace();
+            Path.wallCache().delete();
         }
     }
 

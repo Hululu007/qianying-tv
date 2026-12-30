@@ -1,5 +1,17 @@
 # 更新日志
 
+## 2.3.1（2026-12-30）
+
+**TV 设置页三卡按《TV 设置页改版 2》微调（填源按钮收窄、圆钮 48dp/间距 52dp）；停用隧道模式（部分电视开隧道 = 有声无画黑屏）；修 PY 源历史/最近观看封面丢失；修视频壁纸切换报「配置取得失败」**
+
+- TV 设置页三卡（`leanback/res/layout/activity_setting.xml` + 4 个 shape）：
+  - 填源按钮：高 36dp、左右各留 53dp（约收窄到卡宽 62%）、圆角 8dp；
+  - 圆形按钮：48×48dp（圆角 24dp）、间距 52dp、距填源按钮 14dp、图标 padding 12dp；三卡的 `nextFocus*` 矩阵未动。
+- **隧道模式停用**（`OutputSetting` / `SettingOutputActivity`）：媒体3 的音频 tunneling 在部分电视上会「只有声音、画面全黑」；`isTunnel()` 恒 false、`putTunnel()` 只写 false，输出设置页不再显示「隧道播放」行（以前存过的 `output_tunnel=true` 也按关闭处理，升级后不用手动关）。
+- **PY 源封面**（`VodHistoryPolicy.findOrCreate`）：`history.setVodPic(item.getPic())` 改为「详情给了封面才写」——部分 PY 源 detail 返回无 `vod_pic`，以前会把历史里已有的封面用空串覆盖，导致历史页 / 首页最近观看卡片没封面（列表页却有）。
+- **视频壁纸切换报错**（`WallConfig.setSnapshot`）：抽首帧失败（`MediaMetadataRetriever` / `GlideException`）时只放弃首帧快照并清掉旧快照，不再让整次切换报「配置取得失败」。
+- 已在 AVD API 30 x86_64 leanback debug 实测：三卡尺寸（填源按钮 81px/36dp、圆钮 107px/48dp、间距 116px/52dp）按 uiautomator bounds 核对；焦点链（↑→→↓↓→←←↓ = cardVod→cardLive→cardWall→wall→wallDefault→wallRefresh→wallDefault→cardLive→live）一致；输出设置页只剩「音频直通 / 优先 AAC」两行。
+
 ## 2.3.0（2026-12-30）
 
 **设置页 UI 改版（手机版 + TV 版，方案 C 优化版）：顶部三列源概览卡 + 「播放与界面」「网络与数据」分组卡片 + 「关于」独立卡；TV 遥控三级焦点矩阵重排；修 `BaseConfig.load(Callback)` 空配置 NPE**
