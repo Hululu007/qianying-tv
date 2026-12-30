@@ -21,7 +21,7 @@
                 <androidx.appcompat.widget.LinearLayoutCompat
                     android:id="@+id/cardVod"
                     android:layout_width="0dp"
-                    android:layout_height="140dp"
+                    android:layout_height="150dp"
                     android:layout_weight="1"
                     android:layout_marginEnd="12dp"
                     android:background="@drawable/selector_tv_setting_card"
@@ -145,7 +145,7 @@
                 <androidx.appcompat.widget.LinearLayoutCompat
                     android:id="@+id/cardLive"
                     android:layout_width="0dp"
-                    android:layout_height="140dp"
+                    android:layout_height="150dp"
                     android:layout_weight="1"
                     android:layout_marginEnd="12dp"
                     android:background="@drawable/selector_tv_setting_card"
@@ -270,7 +270,7 @@
                 <androidx.appcompat.widget.LinearLayoutCompat
                     android:id="@+id/cardWall"
                     android:layout_width="0dp"
-                    android:layout_height="140dp"
+                    android:layout_height="150dp"
                     android:layout_weight="1"
                     android:background="@drawable/selector_tv_setting_card"
                     android:clickable="false"

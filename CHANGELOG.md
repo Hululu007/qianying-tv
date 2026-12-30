@@ -1,5 +1,17 @@
 # 更新日志
 
+## 2.3.2（2026-12-30）
+
+**TV 设置页三卡圆钮压边修复（卡高 140→150dp）；TV 流畅度优化：开屏动画背景不再滤波、壁纸解码/取色移出主线程、搜索结果页通知合并**
+
+- 圆钮压边：2.3.1 三卡内容高 `7+21+7+36+14+48+10 = 143dp` 超过卡高 140dp，圆钮被 `paddingBottom` 边界裁掉约 3dp（上下压边）。卡高改 150dp（内部间距不动），AVD 实测圆钮 107px=48dp 完整，卡内上下留白 9px。
+- 开屏退出动画（`SplashExitView`）：背景位图 `bgPaint` 去掉 `FILTER_BITMAP_FLAG|DITHER_FLAG`，改最近邻采样（1/4 分辨率渐变位图），TV 上全屏拉伸不再逐像素双线性+抖动。
+- 壁纸（`CustomWallView`）：
+  - `theme()` 的 Palette 取色（解位图 + 量化）挪到后台 `Task.execute`，回主线程 `applyWallColor` 前用 `themeSeq` 判过期；启动/换壁纸不再卡主线程；
+  - `loadImage()` 的 cache 图由 `Drawable.createFromPath`（主线程整图解码）改为 `Glide.with(this).load(file).into(image)` 异步；每个 Activity 起来注入 `CustomWallView` 时不再解码整张壁纸。
+- 搜索结果（`CollectActivity`）：各站点结果陆续回来时，`pager.getAdapter().notifyDataSetChanged()` 从「每次结果都全量通知」改为 `App.post(..., 16)` 合并成 ~每帧一次，`FragmentPagerAdapter` 逐页 attach 的开销随之减少。
+- 已在 AVD API 30 x86_64 leanback debug 实测：三卡 `cardVod [54,54][760,390]`（150dp）、`vodHome [242,252][349,359]`（48dp 完整）；TV 首页 + 设置页启动无 FATAL。
+
 ## 2.3.1（2026-12-30）
 
 **TV 设置页三卡按《TV 设置页改版 2》微调（填源按钮收窄、圆钮 48dp/间距 52dp）；停用隧道模式（部分电视开隧道 = 有声无画黑屏）；修 PY 源历史/最近观看封面丢失；修视频壁纸切换报「配置取得失败」**

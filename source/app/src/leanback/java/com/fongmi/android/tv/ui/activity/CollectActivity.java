@@ -53,6 +53,19 @@ public class CollectActivity extends BaseActivity {
         activity.startActivity(intent);
     }
 
+    private final Runnable mPagerNotify = () -> {
+        if (mBinding == null || mBinding.pager.getAdapter() == null) return;
+        mBinding.pager.getAdapter().notifyDataSetChanged();
+    };
+
+    /**
+     * 2.3.2：多个站点结果几乎同时回来时合并成一次 notifyDataSetChanged。
+     * ViewPager 全量通知 + FragmentPagerAdapter 逐页 attach 很贵，TV 上连续来结果会一直掉帧。
+     */
+    private void notifyPager() {
+        App.post(mPagerNotify, 16);
+    }
+
     private CollectFragment getFragment() {
         return (CollectFragment) mBinding.pager.getAdapter().instantiateItem(mBinding.pager, 0);
     }
@@ -118,7 +131,7 @@ public class CollectActivity extends BaseActivity {
             if (result.getList().isEmpty()) return;
             getFragment().addVideo(result.getList());
             mAdapter.add(Collect.create(result.getList()));
-            mBinding.pager.getAdapter().notifyDataSetChanged();
+            notifyPager();
         });
     }
 
@@ -143,7 +156,7 @@ public class CollectActivity extends BaseActivity {
     private void search() {
         if (mSites.isEmpty()) return;
         mAdapter.add(Collect.all());
-        mBinding.pager.getAdapter().notifyDataSetChanged();
+        notifyPager();
         mBinding.result.setText(getString(R.string.collect_result, getKeyword()));
         mViewModel.searchContent(mSites, getKeyword(), false);
     }

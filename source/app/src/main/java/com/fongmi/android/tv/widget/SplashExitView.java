@@ -55,7 +55,7 @@ public class SplashExitView extends View {
     private static final float MAIN_RISE_DP = 10f;
     private static final float SUB_RISE_DP = 8f;
 
-    private final Paint bgPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final Paint bgPaint = new Paint();
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint logoPaint = new Paint(Paint.FILTER_BITMAP_FLAG);

@@ -20,6 +20,8 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 import androidx.palette.graphics.Palette;
 
+import com.bumptech.glide.Glide;
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.WallConfig;
 import com.fongmi.android.tv.databinding.ViewWallBinding;
@@ -27,6 +29,7 @@ import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.setting.Setting;
 import com.github.catvod.utils.Path;
+import com.github.catvod.utils.Task;
 
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -98,8 +101,30 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
         else loadImage();
     }
 
+    private int themeSeq;
+
     private void theme() {
-        int newColor = getWallColor();
+        int seq = ++themeSeq;
+        int wall = Setting.getWall();
+        int type = Setting.getWallType();
+        if (isBuiltIn(wall, type)) {
+            applyWallColor(seq, WALL_COLORS[wall]);
+            return;
+        }
+        File file = Path.wallCache();
+        if (!file.exists()) {
+            applyWallColor(seq, WALL_COLORS[1]);
+            return;
+        }
+        // Palette 解析要解位图+量化，放后台算，避免启动/换壁纸时卡主线程
+        Task.execute(() -> {
+            int color = paletteColor(file);
+            App.post(() -> applyWallColor(seq, color));
+        });
+    }
+
+    private void applyWallColor(int seq, int newColor) {
+        if (seq != themeSeq) return;
         int oldColor = Setting.getWallColor();
         if (newColor == oldColor) return;
         Setting.putWallColor(newColor);
@@ -111,9 +136,13 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
     }
 
     private void loadImage() {
-        Drawable cache = cache();
-        if (cache != null) binding.image.setImageDrawable(cache);
-        else binding.image.setImageResource(R.drawable.wallpaper_1);
+        File file = Path.wallCache();
+        if (!file.exists()) {
+            binding.image.setImageResource(R.drawable.wallpaper_1);
+            return;
+        }
+        // 2.3.2：壁纸 cache 图改走 Glide 异步解码，避免每个 Activity 起来时在主线程整张解码（TV 上很卡）
+        Glide.with(this).load(file).into(binding.image);
     }
 
     private void loadVideo(File file) {
@@ -165,14 +194,6 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
 
     private boolean hasVideo() {
         return player != null && video != null && video.getVisibility() == VISIBLE && player.getMediaItemCount() > 0;
-    }
-
-    private int getWallColor() {
-        int wall = Setting.getWall();
-        int type = Setting.getWallType();
-        if (isBuiltIn(wall, type)) return WALL_COLORS[wall];
-        File file = Path.wallCache();
-        return file.exists() ? paletteColor(file) : WALL_COLORS[1];
     }
 
     private int paletteColor(File file) {
