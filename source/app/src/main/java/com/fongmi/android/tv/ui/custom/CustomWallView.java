@@ -21,6 +21,7 @@ import androidx.media3.ui.PlayerView;
 import androidx.palette.graphics.Palette;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.signature.ObjectKey;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.WallConfig;
@@ -142,7 +143,8 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
             return;
         }
         // 2.3.2：壁纸 cache 图改走 Glide 异步解码，避免每个 Activity 起来时在主线程整张解码（TV 上很卡）
-        Glide.with(this).load(file).into(binding.image);
+        // 2.3.3：cache 路径固定是 wallpaper_cache，Glide 按路径当 key 会命中旧图的缓存 → 必须带上修改时间做签名，否则换壁纸画面不变
+        Glide.with(this).load(file).signature(new ObjectKey(file.lastModified() + ":" + file.length())).into(binding.image);
     }
 
     private void loadVideo(File file) {

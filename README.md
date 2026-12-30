@@ -9,7 +9,7 @@
 
 基于FongmiTV `release` 5.9.4 并深度定制的安卓影视播放器，**Python/node.js 运行时已完全内嵌进 APK**，装完就能直接跑 `js.md5/py` 文件格式，不需要再装任何模块包。
 
-- 当前版本：**2.3.2**（versionCode 2302）
+- 当前版本：**2.3.3**（versionCode 2303）
 - 应用包名：`com.fongmi.android.tv`
 
 ## 目录
@@ -23,20 +23,20 @@
 ├─ samples/           本地 PY 源测试样例（local_test.py、config.json）
 ├─ LICENSE.md         GPL-3.0 许可证全文（仓库级，GitHub 可识别）
 ├─ docs/              HANDOFF.md（交接与构建说明）
-├─ releases/v2.3.2/   2.3.2 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
+├─ releases/v2.3.3/   2.3.3 版 4 个 APK（arm64-v8a / armeabi-v7a × 手机/电视）+ SHA256SUMS.txt + 打包说明 README.md
 ├─ CHANGELOG.md
 └─ .gitignore
 ```
 
-## 2.3.2 改了什么（当前版本）
+## 2.3.3 改了什么（当前版本）
 
-1. **TV 三卡圆钮压边**：卡片 140→150dp（内部间距保持 2.3.1 定稿），48dp 圆钮不再被卡底裁边。
-2. **TV 流畅度**：开屏动画背景改最近邻采样；壁纸 Palette 取色挪后台线程、壁纸图改 Glide 异步解码（不再每 Activity 主线程解整图）；搜索结果页 ViewPager 通知合并为 ~每帧一次。
+1. **壁纸换不了（2.3.2 引入）**：`CustomWallView.loadImage()` 的 Glide 请求对固定路径 `wallpaper_cache` 命中旧图缓存 → 加 `ObjectKey(lastModified:length)` 签名后换壁纸立即生效。
 
-详细说明见 `releases/v2.3.2/README.md`。
+详细说明见 `releases/v2.3.3/README.md`。
 
 ## 之前的版本
 
+- **2.3.2** — TV 圆钮压边修（卡高 150dp）+ TV 流畅度（开屏背景去滤波 / 壁纸取色后台 / 搜索页通知合并）
 - **2.3.1** — TV 设置页三卡微调 + 停用隧道模式（黑屏）+ PY 源历史封面 + 视频壁纸抽帧容错
 - **2.3.0** — 设置页 UI 改版（手机 + TV 方案 C）+ 修 `BaseConfig.load(Callback)` 空配置 NPE
 - **2.2.9** — 开屏两行文案：主标题「千映影视」+ 标语「一屏千映  万象光影」

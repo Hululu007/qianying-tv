@@ -1,5 +1,13 @@
 # 更新日志
 
+## 2.3.3（2026-12-30）
+
+**修 2.3.2 壁纸换不了：Glide 按 `wallpaper_cache` 固定路径命中旧图缓存 → 加 lastModified 签名**
+
+- 根因：2.3.2 把 `CustomWallView.loadImage()` 的主线程 `Drawable.createFromPath` 改成 `Glide.with(this).load(Path.wallCache())` 异步解码；而壁纸快照永远写到同一个文件 `files/wallpaper_cache`，Glide 用「模型（File 路径）」当缓存 key → 换壁纸后重写的还是同路径，直接命中内存里的旧图 → 画面永远停在第一次加载的壁纸（换壁纸不生效，看着像「壁纸地址全部拉取失败 / 壁纸无法更换」）。
+- 修法：`loadImage()` 的 Glide 请求加 `signature(new ObjectKey(file.lastModified() + ":" + file.length()))`，壁纸文件一变 key 就变，重新解码新图。
+- 实测（AVD API 30 手机 debug）：`file:///sdcard/wallA.jpg`（纯红）→ 背景 (220,30,30)；改地址为 `wallB.jpg`（纯蓝）刷新 → 背景 (20,41,220)，确认切换生效；2.3.2 同流程截图仍是旧图（复现）。图片 / HTTP / mp4 视频壁纸三条路径均验证加载成功（wall_type 0/2、wallpaper_0、wallpaper_cache、wall_color 三处随壁纸更新）。
+
 ## 2.3.2（2026-12-30）
 
 **TV 设置页三卡圆钮压边修复（卡高 140→150dp）；TV 流畅度优化：开屏动画背景不再滤波、壁纸解码/取色移出主线程、搜索结果页通知合并**
